@@ -286,3 +286,18 @@ test('vitrine exibe corretamente capacidades GB e TB',()=>{
  assert.match(run("product(catalogEntry({id:'1',modelo:'iPhone',armazenamento:'1TB',preco:1000},0))"),/1 TB ·/);
  assert.match(run("detail(catalogEntry({id:'2',modelo:'iPhone',armazenamento:'256GB',preco:1000},0))"),/256 GB ·/);
 });
+
+test('ordem de serviço profissional tem identificação, serviço, status, valor e assinaturas, sem comprovar pagamento',()=>{
+ const {run,sandbox}=panelContext();
+ sandbox.os={'ID OS':'OS-EXEMPLO','Data da OS':'19/12/2026','Nome do cliente':'Cliente exemplo',CPF:'000.000.000-00',Telefone:'11999999999','Aparelho / produto':'iPhone 15 Pro','Descrição do serviço':'Substituição de tela e teste de funcionamento.',Valor:450,'Custo da peça / serviço':150,'Forma de pagamento':'PIX','Funcionário responsável':'Equipe',Status:'Em manutenção','Observações':'Verificar sensores.'};
+ const html=run("receiptHTML(legacyReceipt('os',os))"),pdf=Buffer.from(run("pdfBytes(legacyReceipt('os',os))"));
+ const decoded=[...pdf.toString('ascii').matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ');
+ for(const label of ['ORDEM DE SERVIÇO','Cliente exemplo','iPhone 15 Pro','Substituição de tela','Em manutenção','Valor da OS','450,00','Assinatura do cliente','Não comprova pagamento','Verificar sensores.']){assert.ok(html.includes(label),label);assert.ok(decoded.includes(label),label)}
+ assert.doesNotMatch(html,/Custo da peça|150,00|DECLARAÇÃO DE PROCEDÊNCIA/);
+ assert.doesNotMatch(decoded,/Custo da peça|150,00|DECLARAÇÃO DE PROCEDÊNCIA/);
+ assert.match(pdf.toString('ascii'),/\/Count 1 >>/);
+ sandbox.os['Descrição do serviço']='Descrição longa. '.repeat(600)+' FIM DO SERVIÇO';
+ const longPdf=Buffer.from(run("pdfBytes(legacyReceipt('os',os))")).toString('ascii');
+ assert.match(longPdf,/\/Count [2-9][0-9]* >>/);
+ assert.ok([...longPdf.matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ').includes('FIM DO SERVIÇO'));
+});

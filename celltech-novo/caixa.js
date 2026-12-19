@@ -176,7 +176,7 @@ function receiptLines(x){
 }
 function showTicket(x){
  ticket=x
- openDialog((x.purchase?'Compra #':'Venda #')+x.id,receiptHTML(x,x.docType||'RECIBO DE VENDA')+'<div class=\"tools\">'+posBtn('Baixar PDF','download','primary')+posBtn('Imprimir','print')+posBtn('WhatsApp / compartilhar','share')+'</div><small id=\"shareHint\">Revise os dados antes de compartilhar. Nenhum envio automático.</small>')
+ openDialog((x.kind==='os'?'Ordem de serviço #':x.purchase?'Compra #':'Venda #')+x.id,receiptHTML(x,x.docType||'RECIBO DE VENDA')+'<div class=\"tools\">'+posBtn('Baixar PDF','download','primary')+posBtn('Imprimir','print')+posBtn('WhatsApp / compartilhar','share')+'</div><small id=\"shareHint\">Revise os dados antes de compartilhar. Nenhum envio automático.</small>')
 }
 // PDF A4 local, fontes padrão WinAnsi, vários itens e páginas.
 function wrapPurchasePDF(text,max){
@@ -191,6 +191,7 @@ function wrapPurchasePDF(text,max){
 }
 // Native A4 purchase document. No image or font downloads; the PDF remains selectable and printable.
 function purchasePDF(x){
+ const os=x.kind==='os';
  const W=595,H=842,M=40,CW=W-2*M,ink='.13 .15 .18',muted='.34 .38 .43',gold='.88 .68 .16',border='.85 .87 .89',soft='.97 .975 .98',cream='.98 .95 .85',pages=[];
  let stream='',y=0;
  const clean=v=>String(v??'').normalize('NFC').replace(/[‒–—]/g,'-').replace(/[^\x20-\x7e\u00a0-\u00ff]/g,' ');
@@ -227,7 +228,7 @@ function purchasePDF(x){
   text('Documento comercial. Não substitui documento fiscal.',M,812,8,false,muted);
   text('CellTech Panamby | Página '+(pages.length+1),M+345,812,8,false,muted);
   y=107;
-  if(pages.length){text('CONTINUAÇÃO DO RECIBO DE COMPRA',M,y,12,true);y=wrapped('Nº '+x.id,M,y+17,CW,9,false,muted)+9}
+  if(pages.length){text(os?'CONTINUAÇÃO DA ORDEM DE SERVIÇO':'CONTINUAÇÃO DO RECIBO DE COMPRA',M,y,12,true);y=wrapped('Nº '+x.id,M,y+17,CW,9,false,muted)+9}
  }
  const ensure=h=>{if(y+h>792)newPage()};
  const label=(t,xp,top)=>text(t,xp,top,8.2,true,muted);
@@ -236,10 +237,10 @@ function purchasePDF(x){
  function field(l,v,xp,top,w){label(l,xp,top);return wrapped(val(v),xp,top+10,w,10.5,true,ink,3)+6}
  function cards(){
   const gap=12,w=(CW-gap)/2,pad=12;
-  const left=[['Nome completo',x.client],['CPF',x.cpf],['Telefone',x.phone]],right=[['Empresa','CellTech Panamby'],['Responsável pela compra',x.seller]];
+  const left=[['Nome completo',x.client],['CPF',x.cpf],['Telefone',x.phone]],right=os?[['Empresa','CellTech Panamby'],['Responsável',x.seller],['Situação da OS',x.serviceStatus]]:[['Empresa','CellTech Panamby'],['Responsável pela compra',x.seller]];
   const height=Math.max(...[left,right].map(a=>31+a.reduce((n,[,v])=>n+fHeight(v,w-24),0)));
   ensure(height+12);for(const [j,a] of [left,right].entries()){
-   const xp=M+j*(w+gap);box(xp,y,w,height);text(j?'COMPRADORA':'VENDEDOR / DECLARANTE',xp+pad,y+12,9.5,true);
+   const xp=M+j*(w+gap);box(xp,y,w,height);text(j?(os?'ATENDIMENTO':'COMPRADORA'):(os?'CLIENTE':'VENDEDOR / DECLARANTE'),xp+pad,y+12,9.5,true);
    let top=y+30;for(const[l,v]of a)top=field(l,v,xp+pad,top,w-24);
   }y+=height+13;
  }
@@ -250,32 +251,42 @@ function purchasePDF(x){
   fields.forEach(([l,v],i)=>field(l,v,M+i*w,y,w-16));y+=height+1;
  }
  function noteBlock(){
-  if(!x.notes)return;heading('RESSALVAS / OBSERVAÇÕES');
-  const lines=wrap(x.notes,CW,9.6);
+  if(!x.notes)return;heading(os?'OBSERVAÇÕES':'RESSALVAS / OBSERVAÇÕES');
+  const lines=String(x.notes).split(/\r?\n/).flatMap(line=>wrap(line,CW,9.6));
   for(const l of lines){ensure(15);text(l,M,y,9.6,false,muted);y+=13}y+=8;
  }
  newPage();
- const title=/iphone/i.test(x.model||x.name)?'RECIBO DE COMPRA DE IPHONE':'RECIBO DE COMPRA DE APARELHO';
+ const title=os?'ORDEM DE SERVIÇO':/iphone/i.test(x.model||x.name)?'RECIBO DE COMPRA DE IPHONE':'RECIBO DE COMPRA DE APARELHO';
  y=wrapped(title,M,y,CW,20,true)+4;
  y=wrapped('Nº '+x.id+'   |   '+date(x.date),M,y,CW,10,false,muted)+12;
  cards();
- heading('APARELHO ADQUIRIDO');
- deviceRow([['Modelo',x.model||x.name],['Armazenamento',x.capacity],['Cor',x.color]]);
- deviceRow([['IMEI',x.imei],['IMEI 2',x.imei2]]);
- const leftW=245,rightW=CW-leftW-32,amount=money(x.amount),amountSize=width(amount,22,true)>rightW?16:22;
- const paymentH=Math.max(55,30+wrap(val(x.pay),leftW-24,11,true).length*14,26+wrap(amount,rightW,amountSize,true).length*(amountSize+3));
+ if(os){
+  heading('APARELHO / PRODUTO');
+  for(const line of wrap(val(x.device||x.name),CW,12,true)){ensure(18);text(line,M,y,12,true);y+=16}
+  y+=9;
+  heading('DESCRIÇÃO DO SERVIÇO');
+  for(const line of String(val(x.serviceDescription)).split(/\r?\n/).flatMap(line=>wrap(line,CW,11))){ensure(17);text(line,M,y,11);y+=15}
+  y+=12;
+ }else{
+  heading('APARELHO ADQUIRIDO');
+  deviceRow([['Modelo',x.model||x.name],['Armazenamento',x.capacity],['Cor',x.color]]);
+  deviceRow([['IMEI',x.imei],['IMEI 2',x.imei2]]);
+ }
+ const leftW=245,rightW=CW-leftW-32,amount=money(x.amount),amountSize=width(amount,22,true)>rightW?16:22,pay=os?x.paymentMethod:x.pay;
+ const paymentH=Math.max(55,30+wrap(val(pay),leftW-24,11,true).length*14,26+wrap(amount,rightW,amountSize,true).length*(amountSize+3));
  ensure(paymentH+12);box(M,y,CW,paymentH,cream);rect(M,y,4,paymentH,gold);
- label('Forma de pagamento',M+14,y+9);wrapped(val(x.pay),M+14,y+22,leftW-24,11.5,true);
- label('Valor pago',M+leftW+10,y+9);wrapped(amount,M+leftW+10,y+20,rightW,amountSize,true);y+=paymentH+15;
+ label(os?'Forma de pagamento informada':'Forma de pagamento',M+14,y+9);wrapped(val(pay),M+14,y+22,leftW-24,11.5,true);
+ label(os?'Valor da OS':'Valor pago',M+leftW+10,y+9);wrapped(amount,M+leftW+10,y+20,rightW,amountSize,true);y+=paymentH+15;
  noteBlock();
+ if(os){ensure(42);y+=6;y=wrapped('Esta ordem de serviço registra o atendimento e o valor informado. Não comprova pagamento e não substitui documento fiscal.',M,y,CW,9.5,false,muted)+12;}else{
  heading('DECLARAÇÃO DE PROCEDÊNCIA E RESPONSABILIDADE');
  for(const clause of purchaseClauses){
   const m=clause.match(/^(\d+\. [^.]+\.)\s+(.*)$/),intro=m?.[1]||'',body=m?.[2]||clause,lines=wrap(body,CW,9.5);
   ensure(15+lines.length*12+6);text(intro,M,y,10,true);y+=13;
   for(const l of lines){ensure(15);text(l,M,y,9.5,false,muted);y+=12}
   y+=5;
- }
- const sigW=(CW-30)/2,sigs=[['Assinatura do vendedor / declarante',x.client],['Assinatura do responsável pela CellTech Panamby',x.seller]];
+ }}
+ const sigW=(CW-30)/2,sigs=[[os?'Assinatura do cliente':'Assinatura do vendedor / declarante',x.client],['Assinatura do responsável pela CellTech Panamby',x.seller]];
  ensure(42+Math.max(...sigs.map(([l,v])=>wrap(l,sigW,9,true).length*11+wrap(val(v),sigW,8.5).length*10.5)));
  y+=29;for(const [i,sig] of sigs.entries()){
   const xp=M+i*(sigW+30);rect(xp,y,sigW,.7,muted);
@@ -291,7 +302,7 @@ function purchasePDF(x){
  return new TextEncoder().encode(pdf+'xref\n0 '+objects.length+'\n'+offsets+'trailer\n<< /Root 1 0 R /Size '+objects.length+' >>\nstartxref\n'+start+'\n%%EOF');
 }
 function pdfBytes(x){
- if(x.purchase)return purchasePDF(x);
+ if(x.purchase||x.kind==='os')return purchasePDF(x);
  const objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']
  const pages=[]
  let stream='',y=0
@@ -325,8 +336,8 @@ function downloadPDF(x){
 }
 async function shareTicket(){
  const files=[ticketFile(ticket)]
- if(navigator.canShare?.({files})){try{await navigator.share({files,title:'Recibo CellTech'});return}catch(e){if(e.name==='AbortError')return}}
+ if(navigator.canShare?.({files})){try{await navigator.share({files,title:ticket.kind==='os'?'Ordem de serviço CellTech':'Recibo CellTech'});return}catch(e){if(e.name==='AbortError')return}}
  downloadPDF(ticket)
- $('#shareHint').innerHTML='Anexe o PDF baixado ao contato escolhido. <a href="https://wa.me/?text='+encodeURIComponent('Segue o recibo CellTech #'+ticket.id)+'" target="_blank" rel="noopener">Abrir WhatsApp ↗</a>'
+ $('#shareHint').innerHTML='Anexe o PDF baixado ao contato escolhido. <a href="https://wa.me/?text='+encodeURIComponent((ticket.kind==='os'?'Segue a ordem de serviço CellTech #':'Segue o recibo CellTech #')+ticket.id)+'" target="_blank" rel="noopener">Abrir WhatsApp ↗</a>'
 }
 
