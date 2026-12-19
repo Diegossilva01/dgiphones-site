@@ -145,3 +145,26 @@ test('Celulares shows actual storefront publication status instead of redundant 
  for(const [label,color] of [['Publicado','published'],['Oculto','hidden'],['Reservado','reserved']])assert.ok(results.innerHTML.includes('class="tag siteStatus '+color+'">'+label+'</span>'));
  assert.doesNotMatch(results.innerHTML,/class="tag">Disponível/);
 });
+
+test('purchase history and all sales render from the existing API without a reference error',async()=>{
+ const {run,sandbox}=panelContext(),results={};
+ sandbox.document.querySelector=()=>results;
+ sandbox.fixtures={
+  listarCompras:{compras:[{'ID Compra':'C1','Data da compra':'19/12/2026','Nome do vendedor':'Vendedor exemplo',Modelo:'iPhone 13','Valor da compra':1000,'ID Funcionário':'A'}]},
+  listarVendas:{vendas:[{'ID Venda':'V1','Data da venda':'19/12/2026','Nome do cliente':'Cliente exemplo',Modelo:'iPhone 14','Valor da venda':1500,'ID Funcionário':'A'},{'ID Venda':'V2','ID Caixa':'PDV-1',Modelo:'Espelho'}]},
+  listarVendasPDV:{vendas:[{'ID Caixa':'PDV-1','Data da venda':'19/12/2026','Nome do cliente':'Cliente PDV',Modelo:'iPhone 15 + Capa','Valor da venda':2000},{'ID Caixa':'PDV-2',Modelo:'Cabo','Valor da venda':50,'Status Venda':'Estornada'}]},
+  listarRecibosAcessorios:{recibos:[{'ID Nota':'R1','Acessório vendido':'Película','Valor total':35}]}
+ };
+ run("user={id:'A',perfil:'Administrador'};pdv=true;api=async a=>fixtures[a];shell=html=>{globalThis.rendered=html};page='history'");
+ await run('render()');
+ assert.match(results.innerHTML,/Vendedor exemplo/);
+ assert.match(results.innerHTML,/iPhone 13/);
+ assert.match(results.innerHTML,/native:editPurchase:0/);
+ run("page='sales'");
+ await run('render()');
+ for(const label of ['iPhone 14','iPhone 15 + Capa','Película','Estornada','Estornar','native:editSale:2'])assert.ok(results.innerHTML.includes(label),label);
+ assert.doesNotMatch(results.innerHTML,/Espelho/);
+ assert.doesNotMatch(sandbox.rendered,/Não foi possível carregar/);
+ run("user={id:'F',perfil:'Funcionário'};drawResults()");
+ assert.doesNotMatch(results.innerHTML,/native:editSale|Estornar|Excluir/);
+});
