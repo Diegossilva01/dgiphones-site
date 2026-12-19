@@ -3,8 +3,10 @@ const db=require('../lib/db');
 const c=require('../lib/common');
 const finance=require('../lib/finance');
 const attendance=require('../lib/attendance');
+const pdv=require('../lib/pdv');
+const pdvEnabled=()=>process.env.CELLTECH_PDV_ENABLED==='1';
 
-const confirmation=new Set(['cadastrarCompra','excluirCompra','editarCompra','atualizarProdutoSite','excluirProdutoSite','cadastrarVenda','excluirVenda','editarVenda','cadastrarNotaProduto','cadastrarOS','cadastrarFuncionario','excluirFuncionario','removerFuncionario','deletarFuncionario','salvarMeuPix','alterarStatusComissaoVenda','registrarPagamentoEquipe','solicitarVale','alterarStatusVale','cadastrarRevendedor']);
+const confirmation=new Set(['cadastrarVendaPDV','salvarProdutoPDV','cadastrarCompra','excluirCompra','editarCompra','atualizarProdutoSite','excluirProdutoSite','cadastrarVenda','excluirVenda','editarVenda','cadastrarNotaProduto','cadastrarOS','cadastrarFuncionario','excluirFuncionario','removerFuncionario','deletarFuncionario','salvarMeuPix','alterarStatusComissaoVenda','registrarPagamentoEquipe','solicitarVale','alterarStatusVale','cadastrarRevendedor']);
 const key={Compras:'ID Compra',Estoque:'ID Estoque',Vendas:'ID Venda',Funcionarios:'ID',OrdensServico:'ID OS'};
 const bad=message=>{throw Error(message)};
 const requiredAdmin=u=>{if(c.normal(u.perfil)!=='administrador')bad('Apenas administradores podem executar esta ação.')};
@@ -104,6 +106,11 @@ function summary(vendas,compras,estoque){
 async function action(a,d,u){
   let r,items;
   switch(a){
+    case 'statusPDV':return {sucesso:true,habilitado:pdvEnabled()};
+    case 'listarProdutosPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.listProducts(db);
+    case 'salvarProdutoPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.saveProduct(db,d,u);
+    case 'listarVendasPDV':return pdv.listSales(db,d,u);
+    case 'cadastrarVendaPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.createSale(db,d,u);
     case 'listarLeadsSite':{
       const both=await Promise.all(Object.entries(leadCollections).map(async([tipo,[collection]])=>(await db.rows(collection)).map(r=>leadView(tipo,r))));
       const leads=both.flat().sort((x,y)=>c.stamp(y.data)-c.stamp(x.data));
@@ -120,6 +127,7 @@ async function action(a,d,u){
     }
     case 'listarCompras':return {sucesso:true,compras:filtered(await list('Compras'),d,'Data da compra',['Nome do vendedor','CPF','Telefone','Modelo','IMEI','IMEI 2'])};
     case 'listarVendas':return {sucesso:true,vendas:filtered(await list('Vendas'),d,'Data da venda',['Nome do cliente','CPF','Telefone','Modelo','IMEI','IMEI 2','Funcionário responsável'])};
+    case 'listarRecibosAcessorios':return {sucesso:true,recibos:filtered((await list('RecibosAcessorios')).filter(x=>isAdmin(u)||String(x['ID Funcionário'])===String(u.id)),d,'Data da venda',['ID Nota','Nome do cliente','Acessório vendido','Funcionário responsável'])};
     case 'listarEstoque':return {sucesso:true,estoque:(await list('Estoque')).filter(x=>(!d.status||c.normal(x.Status)===c.normal(d.status))&&(!d.pesquisa||['Modelo','Armazenamento','Cor','IMEI','IMEI 2'].some(k=>c.normal(x[k]).includes(c.normal(d.pesquisa))))).reverse()};
     case 'listarProdutosSite':return {sucesso:true,produtos:(await list('Estoque')).filter(x=>c.normal(x.Status)!=='vendido').reverse()};
     case 'listarCatalogoRevendedor':{
@@ -129,7 +137,7 @@ async function action(a,d,u){
       return {sucesso:true,produtos:produtos.map(p=>{const x=inventory.find(r=>r['ID Estoque']===p.id);return {...p,precoNormal:p.preco,precoRevenda:c.money(x['Preço revenda']),comentarioRevendedor:x['Comentário revendedor']||''}}).filter(p=>p.precoRevenda>0)};
     }
     case 'dadosSistema':return {sucesso:true,agora:c.now(),vendas:await list('Vendas'),compras:await list('Compras'),estoque:await list('Estoque')};
-    case 'dashboard':requiredAdmin(u);return summary(await list('Vendas'),await list('Compras'),await list('Estoque'));
+    case 'dashboard':requiredAdmin(u);return summary(await pdv.dashboardSales(db,await list('Vendas')),await list('Compras'),await list('Estoque'));
     case 'cadastrarCompra':{
       const cpf=c.text(d.cpf).replace(/\D/g,''),imei=c.text(d.imei).replace(/\D/g,''),imei2=c.text(d.imei2).replace(/\D/g,''),valor=c.money(d.valorCompra);
       if(!c.text(d.nome)||!c.cpfOk(cpf)||!c.text(d.modelo)||imei.length!==15||valor<=0||imei2&&imei2.length!==15)bad('Confira os campos obrigatórios.');
@@ -154,14 +162,14 @@ async function action(a,d,u){
       return {sucesso:true,idVenda,lucro,mensagem:'Venda cadastrada.'};
     }
     case 'editarVenda':{
-      r=await one('Vendas',d.idVenda);if(!isAdmin(u)&&r['ID Funcionário']!==u.id)bad('Você só pode editar suas próprias vendas.');
+      r=await one('Vendas',d.idVenda);if(r['ID Caixa'])bad('Esta venda faz parte de um Caixa. Não altere itens isoladamente.');if(!isAdmin(u)&&r['ID Funcionário']!==u.id)bad('Você só pode editar suas próprias vendas.');
       if(!c.cpfOk(d.cpf)||c.money(d.valorVenda)<=0)bad('Confira os campos obrigatórios.');
       Object.assign(r,{'Data da venda':c.br(d.dataVenda),'Nome do cliente':c.text(d.nome),CPF:c.cpf(d.cpf),Telefone:c.text(d.telefone),'Valor da venda':c.money(d.valorVenda),Lucro:c.money(d.valorVenda)-c.money(r['Valor de custo']),'Forma de pagamento':c.text(d.formaPagamento),'Observações':c.text(d.observacoes)});
       await save('Vendas',r);const inv=await one('Estoque',r['ID Estoque']);inv['Data da venda']=r['Data da venda'];await save('Estoque',inv);
       return {sucesso:true,lucro:r.Lucro,mensagem:'Venda alterada com sucesso.'};
     }
     case 'excluirVenda':{
-      requiredAdmin(u);r=await one('Vendas',d.idVenda);const inv=await one('Estoque',r['ID Estoque']);
+      requiredAdmin(u);r=await one('Vendas',d.idVenda);if(r['ID Caixa'])bad('Esta venda faz parte de um Caixa. Não exclua itens isoladamente.');const inv=await one('Estoque',r['ID Estoque']);
       const restored={...db.clean(inv),Status:'Disponível','ID Venda':'','Data da venda':'','Funcionário responsável':u.nome,'Status site':'Oculto'};
       await db.query("WITH deleted AS (DELETE FROM ct_records WHERE collection='Vendas' AND record_key=$1 RETURNING data) UPDATE ct_records SET data=$3::jsonb WHERE collection='Estoque' AND record_key=$2 AND EXISTS(SELECT 1 FROM deleted)",[d.idVenda,inv['ID Estoque'],JSON.stringify(restored)]);
       await log('Venda',d.idVenda,d.motivo,u,r);return {sucesso:true};
@@ -298,6 +306,7 @@ module.exports=async(req,res)=>{
   }
 };
 module.exports._internals={publicUser,filtered,summary,catalog,action};
+
 
 
 
