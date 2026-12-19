@@ -237,8 +237,9 @@ test('parcelamento mostra 12 opções, mantém o preço de cartão e reconcilia 
  const run=x=>vm.runInContext(x,sandbox);
  run("globalThis.p=catalogEntry({id:'A',modelo:'iPhone 16',armazenamento:'128GB',preco:3300,status:'Publicado'},0)");
  assert.equal(run('p.monthly'),313.5);
- assert.match(run('product(p)'),/<button[^>]*data-action="installments"[^>]*>/);
- assert.match(run('detail(p)'),/<button[^>]*data-action="installments"[^>]*>/);
+ assert.match(run('product(p)'),/<details class="installmentDetails"><summary class="viewInstallments">Ver parcelas/);
+ assert.match(run('detail(p)'),/<details class="installmentDetails"><summary class="viewInstallments">Ver parcelas/);
+ assert.doesNotMatch(read('app.js'),/case 'installments':/);
  assert.equal(run('installmentsHTML(p)').match(/class="installmentRow [^"]*"/g).length,12);
  assert.match(run('installmentsHTML(p)'),/313,50/);
  assert.equal(run('installmentPlan(p,1).total'),376200);

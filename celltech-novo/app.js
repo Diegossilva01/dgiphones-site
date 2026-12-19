@@ -48,11 +48,11 @@ function installmentPlan(p,n){
  const total=Math.round(p.pix*114),part=Math.round(total/n);
  return {n,total,part,last:total-part*(n-1)};
 }
-const installmentButton=p=>`<button type="button" class="viewInstallments" data-action="installments" data-product="${esc(p.id)}">${icon('card',16)} Ver parcelas ${icon('next',14)}</button>`;
 function installmentsHTML(p){
- const plans=Array.from({length:12},(_,i)=>installmentPlan(p,i+1)),total=plans[0].total;
- return `<div class="installmentSummary"><b>${p.name} · ${p.gb} GB</b><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span><small>${money(total/100)} no cartão</small></div><div class="installmentList" aria-label="Opções de parcelamento no cartão">${plans.map(({n,part,last})=>`<div class="installmentRow ${n===12?'featured':''}"><div><b>${n}x</b>${last!==part?`<small>Última: ${money(last/100)}</small>`:''}</div><strong>${money(part/100)}</strong></div>`).join('')}</div><small class="installmentNote">O total no cartão é o mesmo nas 12 opções. Eventuais diferenças de centavos são ajustadas na última parcela.</small>`;
+ const plans=Array.from({length:12},(_,i)=>installmentPlan(p,i+1));
+ return `<div class="installmentList" aria-label="Parcelas no cartão">${plans.map(({n,part,last})=>`<div class="installmentRow ${n===12?'featured':''}"${last!==part?` title="Última parcela: ${money(last/100)}"`:''}><b>${n}x</b><strong>${money(part/100)}</strong></div>`).join('')}${plans.some(x=>x.last!==x.part)?'<small class="installmentNote">A última parcela pode variar alguns centavos.</small>':''}</div>`;
 }
+const installmentButton=p=>`<details class="installmentDetails"><summary class="viewInstallments">Ver parcelas ${icon('next',13)}</summary>${installmentsHTML(p)}</details>`;
 const visibleCatalog=items=>items.filter(x=>['Publicado','Reservado'].includes(x.status)&&Number(x.preco)>0).map(catalogEntry);
 async function refresh(){
  try{
@@ -339,7 +339,6 @@ document.addEventListener('click',async e=>{
  case 'close':modal.close();break
  case 'reset':Object.assign(filter,{q:'',mem:'',max:'',sort:'',health:false});render(false);break
  case 'privacy':openBox('Sua privacidade','<p>Os dados de contato informados são utilizados para responder à solicitação e prestar atendimento. Consulte a equipe para informações sobre seus dados.</p>');break
- case 'installments':{e.preventDefault();const p=products.find(x=>x.id===el.dataset.product);if(p)openBox('Opções de parcelamento',installmentsHTML(p),'installmentDialog');break}
  case 'photoPrev':case 'photoNext':selectPhoto(products.find(x=>x.id===productId),photoIndex+(action==='photoNext'?1:-1));break
  case 'zoom':{const p=products.find(x=>x.id===productId);if(p)openBox(p.name,galleryImage(p)+'<small>'+galleryCaption(p)+'</small>','zoom');break}
  case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${p.gb} GB, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
