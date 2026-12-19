@@ -218,3 +218,11 @@ test('produtos e acessórios mostram cadastro e edição para perfil autorizado,
  run("user={id:'R',perfil:'Revendedor'};drawResults()");
  assert.doesNotMatch(result.innerHTML,/data-act="product:/);
 });
+
+test('comissões aprovadas, negadas e pendentes têm cores distintas',async()=>{
+ const {run,sandbox}=panelContext();
+ await run("user={perfil:'Administrador'};shell=html=>{globalThis.rendered=html};api=async()=>({percentual:2,resumo:{total:3,pendentes:1,aprovadas:1,negadas:1},vendas:['Aprovada','Negada','Pendente'].map(statusComissao=>({statusComissao,modelo:'iPhone',valor:100}))});renderNative('commission',generation)");
+ assert.match(sandbox.rendered,/<span class="tag green">Aprovada<\/span>/);
+ assert.match(sandbox.rendered,/<span class="tag negative">Negada<\/span>/);
+ assert.match(sandbox.rendered,/<span class="tag amber">Pendente<\/span>/);
+});

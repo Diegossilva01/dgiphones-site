@@ -2,6 +2,7 @@
 // Módulos nativos: os cálculos e as permissões continuam na API da CellTech.
 let monthFilter='',moduleRows=[],modulePeople=[];
 const monthNow=()=>monthFilter||day().slice(0,7);
+const commissionTag=status=>{const color={aprovada:'green',negada:'negative',pendente:'amber'}[norm(status).trim()]||'';return '<span class="tag '+color+'">'+esc(status)+'</span>'};
 const monthBar=()=>'<label class="monthFilter">Competência<input type="month" id="moduleMonth" value="'+esc(monthNow())+'"></label>';
 const paymentOptions=['PIX','Dinheiro','Débito','Crédito','Transferência','Outros'];
 const osStatuses=['Recebido','Em manutenção','Aguardando peça','Pronto para retirada','Entregue'];
@@ -44,7 +45,7 @@ async function renderNative(view,gen){
  }
  if(view==='commission'){
   const v=await api('listarVendasComissao',{mes:monthNow()});if(gen!==generation)return true;moduleRows=v.vendas;
-  shell(monthBar()+cards([['Vendas',v.resumo.total],['Pendentes',v.resumo.pendentes],['Aprovadas',v.resumo.aprovadas],['Negadas',v.resumo.negadas]])+panel('Comissões das vendas · '+v.percentual+'%',table('Data|Aparelho|Responsável|Valor|Situação|Ação',v.vendas.map((r,i)=>[esc(date(r.data)),esc(r.modelo+' '+(r.armazenamento||'')),esc(r.responsavel),money(r.valor),tag(r.statusComissao),isAdmin()?nbtn('Alterar','commission',i):money(r.comissaoUsuario)]))));return true;
+  shell(monthBar()+cards([['Vendas',v.resumo.total],['Pendentes',v.resumo.pendentes],['Aprovadas',v.resumo.aprovadas],['Negadas',v.resumo.negadas]])+panel('Comissões das vendas · '+v.percentual+'%',table('Data|Aparelho|Responsável|Valor|Situação|Ação',v.vendas.map((r,i)=>[esc(date(r.data)),esc(r.modelo+' '+(r.armazenamento||'')),esc(r.responsavel),money(r.valor),commissionTag(r.statusComissao),isAdmin()?nbtn('Alterar','commission',i):money(r.comissaoUsuario)]))));return true;
  }
  if(view==='hours'){
   const [v,p]=await Promise.all([api(isAdmin()?'listarChegadas':'listarMinhasChegadas',{mes:monthNow()}),isAdmin()?api('listarFuncionarios'):Promise.resolve({funcionarios:[]})]);if(gen!==generation)return true;moduleRows=v.registros;modulePeople=p.funcionarios.filter(f=>!['administrador','revendedor'].includes(norm(f.perfil)));
