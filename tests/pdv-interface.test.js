@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','celltech-novo',f),'utf8');
 function panelContext(){
- const sandbox={document:{querySelector:()=>({addEventListener(){}}),addEventListener(){}},window:{addEventListener(){}},TextEncoder,console,Intl,location:{origin:'https://www.celltechpanamby.com.br'}};
+ const sandbox={document:{querySelector:()=>({addEventListener(){}}),addEventListener(){}},window:{addEventListener(){}},TextEncoder,console,Intl,URL,location:{origin:'https://www.celltechpanamby.com.br'}};
  vm.createContext(sandbox);
  vm.runInContext(read('caixa.js'),sandbox);
  vm.runInContext(read('modulos.js'),sandbox);
@@ -66,11 +66,19 @@ test('PDV production route enabled unless explicitly disabled, not on preview',a
  try{delete process.env.CELLTECH_PDV_ENABLED;process.env.VERCEL_ENV='preview';assert.equal((await action('statusPDV',{},u,'preview.vercel.app')).habilitado,false);assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,true);process.env.CELLTECH_PDV_ENABLED='0';assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,false);}finally{if(old===undefined)delete process.env.CELLTECH_PDV_ENABLED;else process.env.CELLTECH_PDV_ENABLED=old;if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;}
 });
 
-test('Caixa displays the actual stock photo, including fallback IDs, not a sprite',()=>{
- const {run}=panelContext();
- assert.match(run("thumb(stockRecord({'ID Estoque':'E','Foto ID':'photo-123',Modelo:'iPhone'}))"),/src="\/api\/foto\?id=photo-123"/);
- assert.match(run("thumb(stockRecord({'Fotos URLs':'[\"/api/foto?id=first\"]','Foto URL':'/api/foto?id=second'}))"),/id=first/);
+test('Caixa prefers Neon photos to external URLs and preserves alternative photos',()=>{
+ const {run}=panelContext(),id='c65bd8c3-49c4-4c04-9896-01b1142d271c';
+ assert.match(run("thumb(stockRecord({'ID Estoque':'E','Foto ID':'"+id+"',Modelo:'iPhone'}))"),new RegExp('src="/api/foto[?]id='+id+'"'));
+ assert.match(run(`thumb(stockRecord({'Fotos URLs':'["https://drive.google.com/example","/api/foto?id=${id}"]','Foto URL':'https://example.com/second'}))`),new RegExp('src="/api/foto[?]id='+id+'"'));
  assert.doesNotMatch(run("thumb(stockRecord({'Foto URL':'javascript:alert(1)'}))"),/javascript:/);
+ assert.match(run("thumb(stockRecord({Modelo:'iPhone 13'}))"),/photoFallback art13.*Imagem ilustrativa/);
+ assert.match(run("thumb(stockRecord({Modelo:'iPhone 15 Pro Max'}))"),/photoFallback artPro.*Imagem ilustrativa/);
+});
+test('failed photos try the next real photo then show the labeled illustration',()=>{
+ const {run,sandbox}=panelContext(),fallback={hidden:true};
+ sandbox.img={dataset:{sources:'["/api/foto?id=first","https://example.com/second"]',index:'0'},hidden:false,parentElement:{querySelector:()=>fallback}};
+ run('retryPhoto(img)');assert.equal(sandbox.img.src,'https://example.com/second');assert.equal(fallback.hidden,true);
+ run('retryPhoto(img)');assert.equal(sandbox.img.hidden,true);assert.equal(fallback.hidden,false);
 });
 test('payments render directly from existing authenticated API, no embedded login',async()=>{
  const {run,sandbox}=panelContext();

@@ -166,3 +166,18 @@ button:disabled{opacity:.55;cursor:default}
 @media(max-width:720px){.moduleFrame{height:calc(100dvh - 136px);min-height:560px;border-radius:10px;}}
 
 .realThumb{display:grid;place-items:center;position:relative;background:var(--soft)!important;overflow:hidden;border:1px solid var(--border);color:var(--sub)}.realThumb img{position:static;width:100%;height:100%;object-fit:contain;object-position:center}.realThumb img[hidden],.realThumb .photoFallback[hidden]{display:none!important}.monthFilter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.monthFilter input{max-width:220px}.content table td button{margin:2px}.content table td{vertical-align:middle}.photoFallback{font-size:18px}
+
+/* Stock images: keep the real photo visible; use labeled artwork only if no usable photo exists. */
+.thumb.realThumb,.pick>.thumb.realThumb{display:block;position:relative;width:72px;height:72px;flex:0 0 72px;overflow:hidden;background:#fff!important;border:1px solid var(--border)}
+.thumb.realThumb>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center}
+.realThumb .photoFallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#555;background:#fff}
+.realThumb .photoFallback .photoArt{display:block;width:100%;flex:1;min-height:0;background-image:url('assets/phones.jpg');background-repeat:no-repeat;background-size:300% 200%;background-position:50% 0}
+.realThumb .artPro .photoArt{background-position:0 0}
+.realThumb .art12 .photoArt{background-position:50% 100%}
+.realThumb .art13 .photoArt{background-position:0 100%}
+.realThumb .art16 .photoArt{background-position:50% 0}
+.realThumb .artStandard .photoArt{background-position:100% 0}
+.realThumb .noArt .photoArt{background:none;flex:none;width:20px;height:32px;border:2px solid #aaa;border-radius:5px}
+.realThumb .photoFallback small,.pick .photoFallback small{font-size:8px;line-height:1.1;text-align:center;margin:1px 0 2px;max-width:100%}
+.realThumb img[hidden],.realThumb .photoFallback[hidden]{display:none!important}
+@media(max-width:550px){.pick>.thumb.realThumb{width:58px;height:58px;flex-basis:58px}.realThumb .photoFallback small,.pick .photoFallback small{font-size:7px}}

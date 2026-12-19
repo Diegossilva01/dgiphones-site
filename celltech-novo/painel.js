@@ -17,16 +17,41 @@ const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova co
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
 const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id));
-function safePhotoURL(x){if(typeof x!=='string'||!x.trim())return '';try{if(x.startsWith('/api/foto?'))return x;const u=new URL(x,location.origin);return u.protocol==='https:'||u.origin===location.origin?u.href:''}catch{return ''}}
-function stockPhoto(r){let photos=[];try{photos=Array.isArray(r['Fotos URLs'])?r['Fotos URLs']:JSON.parse(r['Fotos URLs']||'[]')}catch{}return [...(Array.isArray(photos)?photos:[]),r['Foto URL'],r['Foto ID']?'/api/foto?id='+encodeURIComponent(r['Foto ID']):''].map(safePhotoURL).find(Boolean)||''}
-const thumb=p=>'<span class="thumb realThumb">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="'+esc(p.name||'Aparelho')+'" loading="lazy">':'')+'<span class="photoFallback" '+(p.photo?'hidden':'')+'>▣</span></span>';
-document.addEventListener('error',e=>{if(e.target.matches?.('.realThumb img')){e.target.hidden=true;const f=e.target.parentElement.querySelector('.photoFallback');if(f)f.hidden=false}},true);
+function safePhotoURL(x){
+ if(typeof x!=='string'||!x.trim())return '';
+ try{const u=new URL(x.trim(),location.origin);if(u.username||u.password)return '';if(u.origin===location.origin)return u.pathname+u.search;return u.protocol==='https:'?u.href:''}catch{return ''}
+}
+function photoList(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function stockPhotos(r){
+ const ids=[r['Foto ID'],...photoList(r['Fotos IDs'])].filter(x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x));
+ const urls=[...ids.map(id=>'/api/foto?id='+encodeURIComponent(id)),...photoList(r['Fotos URLs']),r['Foto URL']].map(safePhotoURL).filter(Boolean);
+ return [...new Set(urls)].sort((a,b)=>Number(b.startsWith('/api/foto?'))-Number(a.startsWith('/api/foto?')));
+}
+function stockPhoto(r){return stockPhotos(r)[0]||''}
+function phoneArt(name){
+ const n=norm(name);if(!n.includes('iphone'))return 'noArt';
+ if(/pro|max/.test(n))return 'artPro';
+ if(/iphone 1[12]/.test(n))return 'art12';
+ if(/iphone 1[34]/.test(n))return 'art13';
+ if(/iphone 1[56]/.test(n))return 'art16';
+ return 'artStandard';
+}
+const thumb=p=>{
+ const urls=[...new Set([...(p.photos||[]),p.photo].map(safePhotoURL).filter(Boolean))],art=phoneArt(p.name),label=art==='noArt'?'Sem foto':'Imagem ilustrativa';
+ return '<span class="thumb realThumb">'+(urls.length?'<img src="'+esc(urls[0])+'" alt="'+esc(p.name||'Aparelho')+'" data-sources="'+esc(JSON.stringify(urls))+'" data-index="0">':'')+'<span class="photoFallback '+art+'" title="'+label+'" aria-label="'+label+'" '+(urls.length?'hidden':'')+'><span class="photoArt"></span><small>'+label+'</small></span></span>';
+};
+function retryPhoto(img){
+ const sources=photoList(img.dataset.sources),next=Number(img.dataset.index||0)+1;
+ if(next<sources.length){img.dataset.index=String(next);img.src=sources[next];return}
+ img.hidden=true;const f=img.parentElement.querySelector('.photoFallback');if(f)f.hidden=false;
+}
+document.addEventListener('error',e=>{if(e.target.matches?.('.realThumb img'))retryPhoto(e.target)},true);
 const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor';
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
 }
-const stockRecord=r=>({id:String(r['ID Estoque']),name:r.Modelo||'Aparelho',gb:r.Armazenamento||'',color:r.Cor||'',imei:r.IMEI||'',imei2:r['IMEI 2']||'',pix:value(r['Preço site']),cost:value(r['Valor de custo']),state:r.Status,photo:stockPhoto(r),raw:r})
+const stockRecord=r=>({id:String(r['ID Estoque']),name:r.Modelo||'Aparelho',gb:r.Armazenamento||'',color:r.Cor||'',imei:r.IMEI||'',imei2:r['IMEI 2']||'',pix:value(r['Preço site']),cost:value(r['Valor de custo']),state:r.Status,photo:stockPhoto(r),photos:stockPhotos(r),raw:r})
 const productRecord=r=>({id:String(r['ID Produto']),name:r.Descricao,sku:r.SKU||'',qty:Number(r.Quantidade),pix:value(r['Preço de venda']),cost:value(r['Valor de custo']),state:r.Status,raw:r})
 async function loadStock(){const x=await api('listarEstoque');db.stock=x.estoque.map(stockRecord);db.goods=pdv?(await api('listarProdutosPDV')).produtos.map(productRecord):[]}
 function openDialog(title,content){modal.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+btn('Fechar','close')+'</div>'+content;if(!modal.open)modal.showModal();modal.scrollTop=0}
