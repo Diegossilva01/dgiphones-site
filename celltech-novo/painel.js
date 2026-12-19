@@ -39,7 +39,7 @@ function metricTone(t,v){
  return 'neutral';
 }
 const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section class="metricCard tone-'+metricTone(t,v)+'"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
-const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações',catalog:'Catálogo de revenda'}
+const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',serviceFinance:'Financeiro assistência',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações',catalog:'Catálogo de revenda'}
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
 const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id));
@@ -92,12 +92,12 @@ function loginScreen(message=''){
 }
 async function begin(u){user=u;document.body.classList.remove('loginMode');if(isReseller())pdv=false;else{let status=await api('statusPDV');pdv=status.habilitado;}await navigate()}
 function shell(body,extra=''){
- const visible=isReseller()?['catalog']:Object.keys(pages).filter(k=>k!=='catalog'&&(isAdmin()||!['home','staff'].includes(k)))
+ const visible=isReseller()?['catalog']:Object.keys(pages).filter(k=>k!=='catalog'&&(isAdmin()||!['home','staff','serviceFinance'].includes(k)))
  $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/">↗ <span>Abrir site</span></a>'
  $('main').innerHTML='<header><div>'+btn('☰','menu')+'<span>CellTech / <b>'+esc(pages[page])+'</b></span></div><div><small>'+esc(user.nome)+' · '+esc(user.perfil)+'</small>'+btn('☾','theme')+btn('Sair','logout')+'</div></header><div class="content"><div class="line title"><h1>'+esc(pages[page])+'</h1><div class="tools">'+extra+'</div></div>'+(!pdv&&!isReseller()?'<p class="notice">Caixa temporariamente indisponível.</p>':'')+body+'<footer>CellTech Panamby · Dados da API original</footer></div>'
 }
 function errorView(err){if(/sessão expirada|faça login/i.test(err.message)){user=null;loginScreen(err.message);return}shell(panel('Não foi possível carregar','<p role="alert">'+esc(err.message)+'</p>'+btn('Tentar novamente','refresh')))}
-async function navigate(){if(!user)return;const requested=location.hash.slice(1).split('/')[0]||(isAdmin()?'home':'pos');page=isReseller()?'catalog':Object.hasOwn(pages,requested)&&requested!=='catalog'?requested:'pos';if(!isAdmin()&&['home','staff'].includes(page))page='pos';query='';await render()}
+async function navigate(){if(!user)return;const requested=location.hash.slice(1).split('/')[0]||(isAdmin()?'home':'pos');page=isReseller()?'catalog':Object.hasOwn(pages,requested)&&requested!=='catalog'?requested:'pos';if(!isAdmin()&&['home','staff','serviceFinance'].includes(page))page='pos';query='';await render()}
 let generation=0,pendingPurchaseReceipt=null
 async function render(){
  const gen=++generation,view=page
@@ -108,7 +108,7 @@ async function render(){
  if(view==='home'){
    const v=await api('dashboard');if(gen!==generation)return;currentDashboard=v.resumo
    const r=v.resumo
-   shell(cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento dos últimos 30 dias',revenueChart(v.grafico))+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
+   shell('<p class="notice">Indicadores de vendas de celulares e produtos. <a class="reportLink" href="#serviceFinance">Ver financeiro da assistência →</a></p>'+cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento de vendas dos últimos 30 dias',revenueChart(v.grafico))+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
  }else if(view==='pos'||view==='stock'||view==='goods'){
    if(view==='goods')await loadProducts();else await loadStock();if(gen!==generation)return
    if(view==='pos'){if(!pdv){shell(panel('Caixa em validação','<p>As operações de Caixa estão temporariamente indisponíveis.</p>'));return}

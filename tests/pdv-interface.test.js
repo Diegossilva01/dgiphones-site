@@ -301,3 +301,12 @@ test('ordem de serviço profissional tem identificação, serviço, status, valo
  assert.match(longPdf,/\/Count [2-9][0-9]* >>/);
  assert.ok([...longPdf.matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ').includes('FIM DO SERVIÇO'));
 });
+
+test('aba financeiro assistência mostra lucro das OS separado dos serviços do caixa',async()=>{
+ const {run,sandbox}=panelContext();
+ sandbox.report={resumo:{faturamento:500,custo:200,lucro:300,concluidas:1,emAberto:1,semCusto:0},resumoAvulsos:{faturamento:120,custo:20,lucro:100,concluidas:1},ordens:[{id:'OS-1',date:'2026-12-19',description:'Tela',status:'Entregue',revenue:500,cost:200,profit:300}],avulsos:[{id:'PDV-1',date:'2026-12-19',description:'Película',status:'Venda registrada',revenue:120,cost:20,profit:100}]};
+ run("user={perfil:'Administrador'};api=async a=>{if(a!=='financeiroAssistencia')throw Error(a);return report};shell=html=>{globalThis.rendered=html}");
+ await run("renderNative('serviceFinance',generation)");
+ assert.match(sandbox.rendered,/Lucro bruto das OS/);assert.match(sandbox.rendered,/300,00/);assert.match(sandbox.rendered,/Lucro bruto avulso/);assert.match(sandbox.rendered,/100,00/);
+ assert.match(sandbox.rendered,/não somamos/);assert.match(sandbox.rendered,/OS-1/);assert.match(sandbox.rendered,/PDV-1/);
+});

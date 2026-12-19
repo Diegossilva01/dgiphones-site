@@ -4,6 +4,7 @@ const c=require('../lib/common');
 const finance=require('../lib/finance');
 const attendance=require('../lib/attendance');
 const pdv=require('../lib/pdv');
+const serviceFinance=require('../lib/service-finance');
 const pdvEnabled=(host='')=>process.env.CELLTECH_PDV_ENABLED==='1'||(process.env.CELLTECH_PDV_ENABLED!=='0'&&(process.env.VERCEL_ENV==='production'||['www.celltechpanamby.com.br','celltechpanamby.com.br'].includes(String(host).toLowerCase())));
 
 const confirmation=new Set(['estornarVendaPDV','cadastrarVendaPDV','salvarProdutoPDV','cadastrarCompra','excluirCompra','editarCompra','atualizarProdutoSite','excluirProdutoSite','cadastrarVenda','excluirVenda','editarVenda','cadastrarNotaProduto','cadastrarOS','cadastrarFuncionario','excluirFuncionario','removerFuncionario','deletarFuncionario','salvarMeuPix','alterarStatusComissaoVenda','registrarPagamentoEquipe','solicitarVale','alterarStatusVale','cadastrarRevendedor']);
@@ -138,7 +139,8 @@ async function action(a,d,u,host){
       return {sucesso:true,produtos:produtos.map(p=>{const x=inventory.find(r=>r['ID Estoque']===p.id);return {...p,precoNormal:p.preco,precoRevenda:c.money(x['Preço revenda']),comentarioRevendedor:x['Comentário revendedor']||''}}).filter(p=>p.precoRevenda>0)};
     }
     case 'dadosSistema':return {sucesso:true,agora:c.now(),vendas:await list('Vendas'),compras:await list('Compras'),estoque:await list('Estoque')};
-    case 'dashboard':requiredAdmin(u);return summary(await pdv.dashboardSales(db,await list('Vendas')),await list('Compras'),await list('Estoque'));
+    case 'dashboard':requiredAdmin(u);return summary(serviceFinance.salesAndServices(await pdv.dashboardSales(db,await list('Vendas'))).products,await list('Compras'),await list('Estoque'));
+    case 'financeiroAssistencia':requiredAdmin(u);return serviceFinance.serviceReport(await list('OrdensServico'),await pdv.dashboardSales(db,await list('Vendas')),d.mes);
     case 'cadastrarCompra':{
       const cpf=c.text(d.cpf).replace(/\D/g,''),imei=c.text(d.imei).replace(/\D/g,''),imei2=c.text(d.imei2).replace(/\D/g,''),valor=c.money(d.valorCompra);
       if(!c.text(d.nome)||!c.cpfOk(cpf)||!c.text(d.modelo)||imei.length!==15||valor<=0||imei2&&imei2.length!==15)bad('Confira os campos obrigatórios.');

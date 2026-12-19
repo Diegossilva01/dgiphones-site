@@ -278,3 +278,7 @@ body.dark{--teal:#8ce2e3;--teal-bg:#183c40;--teal-line:#35696b;--rose:#f3a9ce;--
 .serviceDoc .serviceDisclaimer{font-size:10.5px;color:#626a75;line-height:1.5;margin-top:14px}
 .serviceDoc .purchaseSignatures{margin-top:48px}
 @media print{.serviceDoc .serviceDetails{break-inside:auto}.serviceDoc .serviceDisclaimer{break-inside:avoid}.serviceDoc .purchaseSignatures{margin-top:38px}}
+
+.reportLink{color:var(--info);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.serviceProfit{color:var(--positive)}.serviceLoss{color:var(--danger)}
+main td[data-label="Custo"]{color:var(--warning);font-weight:650}

@@ -43,6 +43,19 @@ async function renderNative(view,gen){
   const av=a.vales.map((f,i)=>[esc(f.funcionario||user.nome),esc(f.motivo),money(f.valor),tag(f.status),isAdmin()?nbtn('Alterar','advance',i):'—']);
   shell(monthBar()+tot+panel('Folha e pagamentos · '+p.dataPagamentoBR,table('Funcionário|Salário|Atrasos|Vales|Comissão|VR|A pagar|Situação|Ações',employees))+panel('Solicitações de vale',table('Funcionário|Motivo|Valor|Situação|Ação',av),!isAdmin()?nbtn('Solicitar vale','requestAdvance',0,'primary'):''));return true;
  }
+ if(view==='serviceFinance'){
+  if(!isAdmin())throw Error('Apenas administradores podem consultar o financeiro da assistência.');
+  const v=await api('financeiroAssistencia',{mes:monthNow()});if(gen!==generation)return true;
+  const r=v.resumo,ad=v.resumoAvulsos;
+  const rows=list=>list.map(x=>[esc(date(x.date)),esc(x.id),esc(x.client||'—'),esc(x.description),tag(x.status),x.revenue===null?'Não informado':money(x.revenue),x.cost===null?'<span class="tag tone-warning">Não informado</span>':money(x.cost),x.profit===null?tag(x.completed?'Pendente':'Em aberto'):'<b class="'+(x.profit<0?'serviceLoss':'serviceProfit')+'">'+money(x.profit)+'</b>']);
+  const headers='Data|Registro|Cliente|Serviço|Situação|Valor|Custo|Lucro bruto';
+  shell(monthBar()+cards([['Faturamento das OS entregues',money(r.faturamento)],['Custo das OS apuradas',money(r.custo)],['Lucro bruto das OS',money(r.lucro)],['OS entregues',r.concluidas],['OS em aberto',r.emAberto],['Entregues sem custo informado',r.semCusto]])+
+  '<p class="notice">Competência pela data de abertura da OS. O lucro considera somente ordens entregues com valor e custo informados; não é confirmação de recebimento.</p>'+
+  panel('Ordens de serviço',table(headers,rows(v.ordens)))+
+  panel('Serviços vendidos diretamente no Caixa',cards([['Faturamento avulso',money(ad.faturamento)],['Custo avulso',money(ad.custo)],['Lucro bruto avulso',money(ad.lucro)],['Serviços registrados',ad.concluidas]])+
+  '<p class="notice">Serviços do Caixa estão separados das OS. Como não há vínculo automático entre os registros, não somamos os dois resultados para evitar duplicidade.</p>'+table(headers,rows(v.avulsos))));
+  return true;
+ }
  if(view==='commission'){
   const v=await api('listarVendasComissao',{mes:monthNow()});if(gen!==generation)return true;moduleRows=v.vendas;
   shell(monthBar()+cards([['Vendas',v.resumo.total],['Pendentes',v.resumo.pendentes],['Aprovadas',v.resumo.aprovadas],['Negadas',v.resumo.negadas]])+panel('Comissões das vendas · '+v.percentual+'%',table('Data|Aparelho|Responsável|Valor|Situação|Ação',v.vendas.map((r,i)=>[esc(date(r.data)),esc(r.modelo+' '+(r.armazenamento||'')),esc(r.responsavel),money(r.valor),commissionTag(r.statusComissao),isAdmin()?nbtn('Alterar','commission',i):money(r.comissaoUsuario)]))));return true;

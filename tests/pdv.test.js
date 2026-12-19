@@ -114,3 +114,28 @@ test('estorno bloqueia venda com comissão aprovada',async()=>{
  await assert.rejects(pdv.cancelSale(db,{idVenda:sale.idVenda,motivo:'Teste'},admin),/comissão/);
  assert.equal(tab('Estoque').get('PHONE-1').Status,'Vendido');
 });
+
+test('financeiro separa serviços avulsos de celulares e acessórios, excluindo estornos',async()=>{
+ const {db}=fake(),{salesAndServices,serviceReport}=require('../lib/service-finance');
+ const sale=await pdv.createSale(db,sample(),user);
+ const sales=await pdv.dashboardSales(db,await db.rows('Vendas'));
+ const split=salesAndServices(sales);
+ assert.equal(split.products.length,1);assert.equal(split.services.length,1);
+ assert.equal(split.products[0]['Valor da venda']+split.services[0].revenue/100,2620);
+ assert.equal(split.products[0].Lucro+split.services[0].profit/100,sale.venda.Lucro);
+ assert.equal(salesAndServices([{...sale.venda,'Status Venda':'Estornada'}]).services.length,0);
+ const date=sale.venda['Data da venda'],month=require('../lib/common').iso(date).slice(0,7);
+ const os=[
+  {'ID OS':'OS1','Data da OS':date,Valor:500,'Custo da peça / serviço':200,Status:'Entregue'},
+  {'ID OS':'OS2','Data da OS':date,Valor:100,'Custo da peça / serviço':'',Status:'Entregue'},
+  {'ID OS':'OS3','Data da OS':date,Valor:400,'Custo da peça / serviço':50,Status:'Em manutenção'},
+  {'ID OS':'OS4','Data da OS':date,Valor:100,'Custo da peça / serviço':0,Status:'Entregue'},
+  {'ID OS':'OUTRO','Data da OS':'01/01/2000',Valor:1000,'Custo da peça / serviço':0,Status:'Entregue'},
+ ];
+ const r=serviceReport(os,sales,month);
+ assert.equal(r.ordens.length,4);assert.equal(r.resumo.faturamento,700);assert.equal(r.resumo.custo,200);assert.equal(r.resumo.lucro,400);assert.equal(r.resumo.semCusto,1);assert.equal(r.resumo.emAberto,1);
+ assert.equal(r.ordens.find(x=>x.id==='OS2').profit,null);assert.equal(r.ordens.find(x=>x.id==='OS4').profit,100);
+ assert.equal(r.resumoAvulsos.lucro,split.services[0].profit/100);assert.equal(r.avulsos.length,1);
+ const action=require('../api/interna')._internals.action;
+ await assert.rejects(action('financeiroAssistencia',{mes:month},user),/administradores/);
+});
