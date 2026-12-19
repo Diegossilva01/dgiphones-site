@@ -5,8 +5,7 @@
 O módulo acrescenta operações à API existente `POST /api/interna`, usando a
 mesma autenticação por cookie, o mesmo esquema de registros JSON e a mesma
 confirmação de senha das vendas atuais. Nenhuma tabela ou registro legado é
-removido ou migrado nesta etapa. O código de demonstração separado ainda
-precisa ser conectado a este contrato.
+removido ou migrado nesta etapa. A nova interface em `celltech-novo/` utiliza esse contrato, sem o armazenamento fictício. O site original e as telas de gestão existentes permanecem disponíveis.
 
 A configuração `CELLTECH_PDV_ENABLED=1` habilita as operações novas. Mantenha
 desabilitada até a validação em homologação. A variável é exclusivamente de
@@ -94,9 +93,10 @@ Antes de habilitar em produção:
    usando acesso autorizado ao Neon. Não incluir credenciais no GitHub.
 2. Confirmar a estrutura e as restrições de ct_records e ct_row_seq; testar
    com dados sintéticos, em um banco separado.
-3. Integrar a interface da demonstração, autenticação, cotação, vitrine,
-   assistência, financeiro e recibos aos endpoints reais; testar perfil de
-   administrador e funcionário e conversões do Google Ads.
+3. Validar a nova interface, autenticação, cotação, vitrine,
+   assistência, financeiro e recibos com os endpoints reais; testar perfil de
+   administrador e funcionário e conversões do Google Ads. Os fluxos de gestão
+   não convertidos permanecem no painel original.
 4. Testar vendas simultâneas do mesmo aparelho, saldo de produtos, valores de
    pagamento, repetição de uma solicitação, histórico e estorno.
 5. Liberar inicialmente apenas em homologação e comparar contagens e totais
@@ -105,3 +105,29 @@ Antes de habilitar em produção:
    operações. A reversão de código para a main antiga, depois de gravar novos
    Caixas, não pode ser tratada como reversão de dados: o histórico agregado
    deve continuar disponível e reconciliado.
+
+
+## Interface integrada (prévia separada)
+
+- `/celltech-novo/index.html`: catálogo obtido de `/api/produtos`; avaliação e
+  manutenção preparadas para as ações públicas originais, com UTM/GCLID e os
+  números de atendimento originais. Envios públicos pelo novo fluxo ficam
+  bloqueados fora do domínio oficial, e a tag Ads não dispara no preview.
+- `/celltech-novo/painel.html`: login original e sessão HTTP-only; dashboard,
+  estoque, histórico de vendas/compras, CRM, OS e Caixa consultam a mesma API.
+  O Caixa e o cadastro de produtos exigem a flag de servidor e a senha de
+  confirmação. O recibo usa apenas a venda confirmada, preservando identificador.
+- O recibo de ordem de serviço representa o valor da OS, não uma confirmação
+  de pagamento. Recibos não substituem documentos fiscais.
+- Compras, edições de estoque/OS, folha, comissões, chegadas, revendedores,
+  permissões e outras operações ainda usam o painel original. Não há
+  equivalência completa entre o layout de demonstração e todos os módulos da
+  produção. Não substituir a entrada oficial antes de validá-la.
+- Garantia no Caixa: o operador informa os dias. O sistema não assume cobertura.
+- Em caso de falha sem confirmação, a interface mantém o identificador da
+  solicitação e evita enviar uma venda diferente. Verifique o histórico antes
+  de liberar nova operação. Nunca teste com dados reais em um banco isolado.
+- Testes locais: 36 casos de contrato, cálculos, projeção dos registros, PDF,
+  permissões e conflitos, com armazenamento simulado. O Chromium instalado
+  neste ambiente não possui o binário necessário; não foi realizada revisão
+  visual de ponta a ponta desta versão integrada.
