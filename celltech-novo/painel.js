@@ -12,6 +12,13 @@ const icon=i=>['▦','▣','▤','▧','＋','↗','◉'][i%7],tag=t=>'<span cla
 const btn=(text,act,cls='')=>'<button data-act="'+esc(act)+'" class="'+cls+'">'+esc(text)+'</button>'
 const panel=(title,body,act='')=>'<section><div class="line"><h2>'+esc(title)+'</h2>'+act+'</div>'+body+'</section>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+esc(heads.split('|')[i])+'">'+x+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="20">Nenhum registro encontrado.</td></tr>')+'</tbody></table></div>'
+function revenueChart(days){
+ const max=Math.max(1,...days.map(x=>Number(x.faturamento)||0));
+ return '<div class="chartBars" aria-label="Faturamento por dia">'+days.map(x=>{
+  const amount=money(x.faturamento),label=x.data+' · Faturamento: '+amount;
+  return '<button type="button" class="chartDay" aria-label="'+esc(label)+'" aria-pressed="false"><i aria-hidden="true" style="height:'+Math.max(0,Math.min(100,100*(Number(x.faturamento)||0)/max))+'%"></i><small class="chartDate">'+esc(x.data)+'</small><span class="chartTip" aria-hidden="true"><span>'+esc(x.data)+' · Faturamento</span><b>'+esc(amount)+'</b></span></button>'
+ }).join('')+'</div>';
+}
 const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
 const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações',catalog:'Catálogo de revenda'}
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
@@ -81,8 +88,8 @@ async function render(){
  if(gen!==generation)return;
  if(view==='home'){
    const v=await api('dashboard');if(gen!==generation)return;currentDashboard=v.resumo
-   const r=v.resumo;const max=Math.max(1,...v.grafico.map(x=>x.faturamento))
-   shell(cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento dos últimos 30 dias','<div class="chartBars">'+v.grafico.map(x=>'<div title="'+esc(x.data+' · '+money(x.faturamento))+'"><i style="height:'+Math.max(0,100*x.faturamento/max)+'%"></i><small>'+esc(x.data)+'</small></div>').join('')+'</div>')+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
+   const r=v.resumo
+   shell(cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento dos últimos 30 dias',revenueChart(v.grafico))+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
  }else if(view==='pos'||view==='stock'||view==='goods'){
    if(view==='goods')await loadProducts();else await loadStock();if(gen!==generation)return
    if(view==='pos'){if(!pdv){shell(panel('Caixa em validação','<p>As operações de Caixa estão temporariamente indisponíveis.</p>'));return}
@@ -145,6 +152,8 @@ function purchaseReceiptHTML(x){
 function receiptHTML(x){if(x.purchase)return purchaseReceiptHTML(x);const type={eyebrow:'brand',title:'title',text:'muted',rule:'rule',bold:'bold',total:'total',clause:'clause',signature:'signature'};return '<article class="doc'+(x.purchase?' purchaseDoc':'')+'" id="doc">'+receiptLines(x).map(([k,v])=>'<div class="doc-'+type[k]+'">'+esc(v)+'</div>').join('')+'<footer>CellTech Panamby · Obrigado pela confiança.</footer></article>'}
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;drawResults()}})
 document.addEventListener('click',async e=>{
+ const chartDay=e.target.closest('.chartDay');
+ if(chartDay){const selected=chartDay.getAttribute('aria-pressed')==='true';chartDay.parentElement.querySelectorAll('.chartDay').forEach(b=>b.setAttribute('aria-pressed','false'));chartDay.setAttribute('aria-pressed',String(!selected));return}
  const el=e.target.closest('[data-act]');if(!el)return;const [action,id]=el.dataset.act.split(':')
  if(action==='close'){if(busy)return;modal.close();return}
  if(action==='theme'){document.body.classList.toggle('dark');return}

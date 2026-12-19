@@ -245,3 +245,13 @@ test('parcelamento mostra 12 opções, mantém o preço de cartão e reconcilia 
  assert.equal(run('installmentPlan(p,1).total'),376200);
  assert.ok(run("Array.from({length:12},(_,i)=>installmentPlan({pix:3299.99},i+1)).every(({n,part,last,total})=>part*(n-1)+last===total)"));
 });
+
+test('gráfico de faturamento mostra data e valor exato, inclusive dias sem vendas',()=>{
+ const {run}=panelContext();
+ const markup=run("revenueChart([{data:'18/12',faturamento:2148.19},{data:'19/12',faturamento:0}])");
+ assert.match(markup,/18\/12 · Faturamento: R\$[^"]*2\.148,19/);
+ assert.match(markup,/19\/12 · Faturamento: R\$[^"]*0,00/);
+ assert.equal((markup.match(/class="chartTip"/g)||[]).length,2);
+ assert.match(markup,/class="chartDay" aria-label=/);
+ assert.match(read('painel.css'),/chartDay:hover \.chartTip/);
+});
