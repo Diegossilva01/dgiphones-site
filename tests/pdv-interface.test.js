@@ -266,3 +266,23 @@ test('indicadores e status do painel recebem cores sem alterar os valores',()=>{
  assert.match(read('painel.css'),/--positive-bg:#e7f7ee/);
  assert.match(read('painel.css'),/body\.dark\{--positive:/);
 });
+
+test('edição de celulares permite alterar memória e envia o armazenamento selecionado',async()=>{
+ const {run,sandbox}=panelContext();
+ run("db.stock=[stockRecord({'ID Estoque':'EST-1',Armazenamento:'128GB','Preço site':2000})];nativeForm=(title,spec,data,submit)=>{globalThis.form={title,spec,data,submit}};api=async(a,d)=>{globalThis.saved={a,d}};stockForm(0)");
+ assert.equal(sandbox.form.data.armazenamento,'128 GB');
+ assert.ok(sandbox.form.spec.find(x=>x[0]==='armazenamento')[2].includes('1 TB'));
+ await run("form.submit({armazenamento:'256 GB'})");
+ assert.equal(sandbox.saved.a,'atualizarProdutoSite');
+ assert.equal(sandbox.saved.d.idEstoque,'EST-1');
+ assert.equal(sandbox.saved.d.armazenamento,'256 GB');
+});
+test('vitrine exibe corretamente capacidades GB e TB',()=>{
+ const sandbox={document:{querySelector:()=>({}),querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{origin:'https://www.celltechpanamby.com.br',hostname:'www.celltechpanamby.com.br'},URL,Intl};
+ vm.createContext(sandbox);vm.runInContext(read('app.js').replace(/\nrender\(\)\nrefresh\(\)\s*$/,''),sandbox);
+ const run=x=>vm.runInContext(x,sandbox);
+ assert.equal(run("storageGB('1 TB')"),1024);
+ assert.equal(run("storageLabel(storageGB('2TB'))"),'2 TB');
+ assert.match(run("product(catalogEntry({id:'1',modelo:'iPhone',armazenamento:'1TB',preco:1000},0))"),/1 TB ·/);
+ assert.match(run("detail(catalogEntry({id:'2',modelo:'iPhone',armazenamento:'256GB',preco:1000},0))"),/256 GB ·/);
+});

@@ -77,3 +77,22 @@ test('panel lists historical quotes and maintenance requests and saves attendanc
     await assert.rejects(action('atualizarLeadSite',{tipo:'manutencao',id:'MAN-1',status:'Celular comprado'}, {nome:'Operador'}),/situação/);
   }finally{db.rows=originalRows;db.query=originalQuery}
 });
+
+
+test('editar a memória de celular disponível atualiza estoque e compra juntos, sem mudar os valores',async()=>{
+ const action=require('../api/interna')._internals.action,original={get:db.get,query:db.query};
+ const stock={'ID Estoque':'EST-1','ID Compra':'COMPRA-1',Status:'Disponível','Status site':'Oculto',Armazenamento:'128GB','Preço site':0,'Valor de custo':1000};
+ const purchase={'ID Compra':'COMPRA-1',Armazenamento:'128GB','Valor da compra':1000};
+ const user={id:'A',perfil:'Administrador'};
+ let writes=0;
+ try{
+  db.get=async(collection)=>structuredClone(collection==='Estoque'?stock:purchase);
+  db.query=async(sql,params)=>{writes++;const changes=JSON.parse(params[0]);assert.equal(changes.length,2);const s=changes.find(x=>x.collection==='Estoque'),p=changes.find(x=>x.collection==='Compras');assert.equal(s.replacement.Armazenamento,'256 GB');assert.equal(p.replacement.Armazenamento,'256 GB');assert.equal(s.replacement['Valor de custo'],1000);assert.equal(p.replacement['Valor da compra'],1000);return [{record_key:'EST-1'},{record_key:'COMPRA-1'}];};
+  assert.equal((await action('atualizarProdutoSite',{idEstoque:'EST-1',armazenamento:'256 GB',precoSite:0},user)).sucesso,true);
+  assert.equal(writes,1);
+  await assert.rejects(action('atualizarProdutoSite',{idEstoque:'EST-1',armazenamento:'999 GB'},user),/capacidade válida/);
+  stock.Status='Vendido';
+  await assert.rejects(action('atualizarProdutoSite',{idEstoque:'EST-1',armazenamento:'512 GB'},user),/vendido/);
+  assert.equal(writes,1);
+ }finally{Object.assign(db,original)}
+});

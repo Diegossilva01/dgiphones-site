@@ -199,10 +199,26 @@ async function action(a,d,u,host){
     }
     case 'atualizarProdutoSite':{
       r=await one('Estoque',d.idEstoque);if(c.normal(r.Status)==='vendido')bad('Produto já vendido.');const prev=db.clean(r),updates=[];
-      if(d.valorCusto!==undefined){if(c.money(d.valorCusto)<=0)bad('Valor pago inválido.');r['Valor de custo']=c.money(d.valorCusto);const purchase=await db.get('Compras',r['ID Compra']);if(purchase){updates.push({collection:'Compras',record_key:r['ID Compra'],previous:db.clean(purchase),replacement:{...db.clean(purchase),'Valor da compra':r['Valor de custo']}})}}
+      const purchaseChanges={};
+      if(d.valorCusto!==undefined){if(c.money(d.valorCusto)<=0)bad('Valor pago inválido.');r['Valor de custo']=c.money(d.valorCusto);purchaseChanges['Valor da compra']=r['Valor de custo'];}
+      if(d.armazenamento!==undefined&&c.text(d.armazenamento)){
+        const current=c.text(r.Armazenamento),requested=c.text(d.armazenamento);
+        const key=v=>c.normal(v).replace(/\s/g,'').replace(/^(\d+)$/,'$1gb');
+        if(key(current)!==key(requested)){
+          if(c.normal(r.Status)!=='disponivel')bad('Altere apenas a memória de aparelhos disponíveis.');
+          const match=requested.match(/^(8|16|32|64|128|256|512)\s*(?:GB)?$|^(1|2)\s*TB$/i);
+          if(!match)bad('Selecione uma capacidade válida de armazenamento.');
+          r.Armazenamento=match[1]?match[1]+' GB':match[2]+' TB';
+          purchaseChanges.Armazenamento=r.Armazenamento;
+        }
+      }
+      if(Object.keys(purchaseChanges).length&&r['ID Compra']){
+        const purchase=await db.get('Compras',r['ID Compra']);
+        if(purchase)updates.push({collection:'Compras',record_key:r['ID Compra'],previous:db.clean(purchase),replacement:{...db.clean(purchase),...purchaseChanges}});
+      }
       for(const [field,source] of [['Preço site','precoSite'],['Preço revenda','precoRevenda']])if(d[source]!==undefined)r[field]=c.money(d[source]);
       for(const [field,source] of [['Categoria site','categoriaSite'],['Condição site','condicaoSite'],['Bateria site','bateriaSite'],['Status site','statusSite'],['Comentário revendedor','comentarioRevendedor']])if(d[source]!==undefined)r[field]=c.text(d[source]);
-      if(!['Publicado','Oculto','Reservado'].includes(r['Status site'])||d.precoSite!==undefined&&c.money(r['Preço site'])<=0)bad('Confira o preço e o status do produto.');
+      if(!['Publicado','Oculto','Reservado'].includes(r['Status site'])||c.money(r['Preço site'])<0||r['Status site']!=='Oculto'&&c.money(r['Preço site'])<=0)bad('Confira o preço e o status do produto.');
       attachPhotos(r,await storePhotos(d));updates.push({collection:'Estoque',record_key:d.idEstoque,previous:prev,replacement:db.clean(r)});const changed=await db.query(pdv.UPDATE_GROUP_SQL,[JSON.stringify(updates)]);if(!changed.length)bad('O estoque mudou. Recarregue e tente novamente.');return {sucesso:true,mensagem:'Produto atualizado.'};
     }
     case 'excluirProdutoSite':{

@@ -39,9 +39,11 @@ $('footer').innerHTML=`<div class="wrap"><div class="foot"> <div>${logo}<p>Vila 
 let products=[], catalogError='', catalogLoading=true
 const safePhoto=x=>{if(typeof x!=='string'||!x.trim())return '';try{const u=new URL(x.trim(),location.origin);return !u.username&&!u.password&&(u.protocol==='https:'||u.origin===location.origin)?u.href:''}catch{return ''}}
 function photoArray(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function storageGB(v){const raw=String(v??'').trim(),number=parseFloat(raw.replace(',','.'));return Number.isFinite(number)&&number>0?Math.round(number*(/tb/i.test(raw)?1024:1)):0}
+const storageLabel=gb=>gb>=1024&&gb%1024===0?(gb/1024)+' TB':gb?gb+' GB':'Capacidade não informada';
 function catalogEntry(x,i){
  const photos=[...new Set([...photoArray(x.fotos),x.foto].map(safePhoto).filter(Boolean))];
- return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Math.round(Math.round(Number(x.preco)*114)/12)/100,photos,img:photos[0]??(/iphone/i.test(String(x.modelo))?i%6:null),reserved:x.status==='Reservado'};
+ return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:storageGB(x.armazenamento),color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Math.round(Math.round(Number(x.preco)*114)/12)/100,photos,img:photos[0]??(/iphone/i.test(String(x.modelo))?i%6:null),reserved:x.status==='Reservado'};
 }
 // Preserva a regra de preço no cartão que já existia no catálogo.
 function installmentPlan(p,n){
@@ -76,7 +78,7 @@ function miniPhotos(p,interactive=false){
  }).join('')+'</div>';
 }
 function product(p){
- return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span>${p.reserved?'<small>Reservado</small>':""}<small class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a>${installmentButton(p)}</div>`
+ return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${storageLabel(p.gb)} · ${p.color}</span><h3>${p.name}</h3><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span>${p.reserved?'<small>Reservado</small>':""}<small class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a>${installmentButton(p)}</div>`
 }
 const services=[['vender','sell','Vender meu iPhone','Faça uma avaliação gratuita'],['comprar','bag','Comprar um iPhone','Seminovos revisados em até 12x'],['assistencia','tool','Consertar meu iPhone','Assistência técnica na loja']]
 const questions=[
@@ -102,21 +104,21 @@ function compareButton(p){
 }
 function compareList(){
  const rows=[...compare].map(id=>products.find(x=>x.id===id))
- openBox('Compare os aparelhos',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${p.gb} GB · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
+ openBox('Compare os aparelhos',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${storageLabel(p.gb)} · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
 }
 const filter={q:'',mem:'',sort:'',max:'',health:false}
 const options=(labels,value)=>labels.map(([v,l])=>`<option value="${v}" ${v==value?'selected':''}>${l}</option>`).join('')
 const search=(id,placeholder,value='')=>`<label class="search">${icon('search')}<input id="${id}" type="search" autocomplete="off" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(value)}"></label>`
 function shop(){return `<section class="wrap page"><div class="eyebrow">Seminovos revisados</div><h1>Escolha seu aparelho<span>.</span></h1><p>Garantia da loja e pagamento em até 12x sem juros.</p>
 <div class="controls">${search('catalogQuery','Modelo, cor ou capacidade',filter.q)}
-<select aria-label="Armazenamento" data-filter="mem">${options([['','Armazenamento'],...[...new Set(products.map(p=>+p.gb))].sort((a,b)=>a-b).map(g=>[g,g+' GB'])],filter.mem)}</select>
+<select aria-label="Armazenamento" data-filter="mem">${options([['','Armazenamento'],...[...new Set(products.map(p=>+p.gb))].sort((a,b)=>a-b).map(g=>[g,storageLabel(g)])],filter.mem)}</select>
 <select aria-label="Preço máximo" data-filter="max">${options([['','Preço no Pix'],[2000,'Até R$ 2.000'],[3000,'Até R$ 3.000'],[3500,'Até R$ 3.500']],filter.max)}</select>
 <select aria-label="Ordenar" data-filter="sort">${options([['','Destaques'],['low','Menor preço'],['high','Maior preço'],['battery','Melhor bateria']],filter.sort)}</select></div>
 <div class="resultline"><span id="count" role="status"></span><label><input type="checkbox" id="health" ${filter.health?'checked':''}> Bateria ≥ 80%</label><button data-action="reset">Limpar filtros</button></div>
 <div id="compareBar"></div><div class="products" id="stock"></div><small class="note">${stamp} Quando não houver foto do estoque, a imagem será ilustrativa.</small></section>`}
 function listings(){
  const names=filter.q.trim().split(/\s+/).map(normalize).map(q=>q.replace(/(\d)pm$/,'$1promax').replace(/^pm$/,'promax').replace(/^ifone/,'iphone'))
- const list=products.filter(p=>names.every(q=>normalize(p.name+p.gb+'gb'+p.color).includes(q))&&(!filter.mem||p.gb==filter.mem)&&(!filter.max||p.pix<=filter.max)&&(!filter.health||p.battery>=80))
+ const list=products.filter(p=>names.every(q=>normalize(p.name+storageLabel(p.gb)+p.color).includes(q))&&(!filter.mem||p.gb==filter.mem)&&(!filter.max||p.pix<=filter.max)&&(!filter.health||p.battery>=80))
  if(filter.sort)list.sort((a,b)=>filter.sort==='low'?a.pix-b.pix:filter.sort==='high'?b.pix-a.pix:b.battery-a.battery)
  $('#count').textContent=list.length+' '+(list.length===1?'aparelho':'aparelhos')
  $('#compareBar').innerHTML=compare.size?`<div class="compareBar"><button data-action="clearCompare">Limpar (${compare.size})</button>${compare.size===2?'<button class="btn" data-action="compare">Comparar agora</button>':'Escolha mais um aparelho'}</div>`:''
@@ -137,7 +139,7 @@ function selectPhoto(p,i){
 }
 function detail(p){
  return `<section class="wrap page"><a class="inline" href="#comprar">${icon('back')} Voltar à vitrine</a><div class="detail">${gallery(p)}
- <div><div class="eyebrow">Seminovo · Revisado</div><h1>${p.name}<span>.</span></h1><p>${p.gb} GB · ${p.color}</p>
+ <div><div class="eyebrow">Seminovo · Revisado</div><h1>${p.name}<span>.</span></h1><p>${storageLabel(p.gb)} · ${p.color}</p>
  <dl><div><dt>Saúde da bateria</dt><dd>${p.battery?p.battery+"%":"Não informada"}</dd></div><div><dt>Garantia da loja</dt><dd>Consulte a cobertura</dd></div><div><dt>Retirada</dt><dd>Vila Andrade, SP</dd></div></dl>
  <div class="price pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></div><p class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros<br><small>${money(installmentPlan(p,12).total/100)} no cartão</small></p>${installmentButton(p)}
  <button class="btn" data-action="buy" ${p.reserved?"disabled":""}>${icon('whatsapp')} Consultar disponibilidade</button><small class="note">${stamp}</small></div></div>
@@ -341,7 +343,7 @@ document.addEventListener('click',async e=>{
  case 'privacy':openBox('Sua privacidade','<p>Os dados de contato informados são utilizados para responder à solicitação e prestar atendimento. Consulte a equipe para informações sobre seus dados.</p>');break
  case 'photoPrev':case 'photoNext':selectPhoto(products.find(x=>x.id===productId),photoIndex+(action==='photoNext'?1:-1));break
  case 'zoom':{const p=products.find(x=>x.id===productId);if(p)openBox(p.name,galleryImage(p)+'<small>'+galleryCaption(p)+'</small>','zoom');break}
- case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${p.gb} GB, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
+ case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${storageLabel(p.gb)}, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
  case 'back':if(f?.sending)break;if(route==='vender'&&f.waUrl){delete f.waUrl;delete f.requestId}if(f.review){f.review=false;f.step=steps.length-1;render();break}if(f.step){f.step--;render()}else location.hash='inicio';break
  case 'restart':forms[route]={a:[],step:0};render();break
  case 'all':openBox('Escolha a família',`<div class="families">${['17','16','15','14','13','12','11','X','SE'].map(x=>`<details><summary>iPhone ${x==='X'?'X / XS / XR':x} ${icon('plus',17)}</summary>${models.filter(m=>m.startsWith('iPhone '+x)).map(m=>`<button data-model="${m}">${m} ${icon('next',15)}</button>`).join('')}</details>`).join('')}</div>`);break
