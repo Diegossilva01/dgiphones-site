@@ -168,3 +168,39 @@ test('purchase history and all sales render from the existing API without a refe
  run("user={id:'F',perfil:'Funcionário'};drawResults()");
  assert.doesNotMatch(results.innerHTML,/native:editSale|Estornar|Excluir/);
 });
+test('quote final step saves to the existing CRM API before automatically opening prefilled WhatsApp',async()=>{
+ const nodes=new Map(),get=x=>{if(!nodes.has(x))nodes.set(x,{});return nodes.get(x)};
+ const calls=[],redirects=[],button={},status={};const form={elements:{nome:{value:'Cliente exemplo'},telefone:{value:'11999999999'}},querySelector:s=>s.includes('button')?button:status};
+ let fail=true;
+ const sandbox={form,document:{querySelector:get,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{origin:'https://www.celltechpanamby.com.br',hostname:'www.celltechpanamby.com.br',pathname:'/cotacao.html',search:'?utm_source=google&gclid=example',assign:u=>redirects.push(u)},navigator:{userAgent:'Test'},crypto:{randomUUID:()=> 'test-id'},URL,URLSearchParams,Intl,fetch:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return fail?{ok:false,json:async()=>({sucesso:false,mensagem:'Falha'})}:{ok:true,json:async()=>({sucesso:true,idCotacao:'COT-test-id'})}}};
+ vm.createContext(sandbox);vm.runInContext(read('app.js').replace(/\nrender\(\)\nrefresh\(\)\s*$/,''),sandbox);
+ const run=x=>vm.runInContext(x,sandbox);
+ run("forms.vender={a:['iPhone 15','128 GB','Azul','Sim, liga normalmente',['Tela perfeita'],['Traseira perfeita'],'Acima de 80%',['Nenhuma peça']],step:8}");
+ assert.match(run('flow(false)'),/id="quoteContact"/);
+ assert.doesNotMatch(run('flow(false)'),/Preparar mensagem/);
+ await run('sendQuote(form,forms.vender)');
+ assert.equal(redirects.length,0); assert.equal(button.disabled,false);assert.equal(status.textContent,'Falha');
+ fail=false;await run('sendQuote(form,forms.vender)');
+ assert.equal(calls.length,2);assert.equal(calls[1].body.idCotacao,calls[0].body.idCotacao);
+ assert.equal(calls[1].body.acao,'receberCotacaoSite');assert.equal(calls[1].body.utm_source,'google');assert.equal(calls[1].body.modelo,'iPhone 15');assert.equal(calls[1].body.tela,'Tela perfeita');
+ assert.equal(redirects.length,1);const u=new URL(redirects[0]);assert.equal(u.hostname,'wa.me');assert.equal(u.pathname,'/5511960688383');
+ for(const v of ['Cliente exemplo','11999999999','iPhone 15','128 GB','Tela perfeita','COT-test-id'])assert.ok(u.searchParams.get('text').includes(v));
+ assert.match(form.outerHTML,/Cotação registrada/);
+ await run('sendQuote(form,forms.vender)');assert.equal(calls.length,2);
+});
+test('purchase receipt has complete seller and device identification, declarations, signatures and valid PDF',()=>{
+ const {run,sandbox}=panelContext();
+ sandbox.record={'ID Compra':'COMPRA-EXEMPLO','Data da compra':'19/12/2026','Nome do vendedor':'Vendedor exemplo',CPF:'000.000.000-00',Telefone:'11999999999',Modelo:'iPhone 15',Armazenamento:'128GB',Cor:'Azul',IMEI:'000000000000001','IMEI 2':'000000000000002','Valor da compra':2000,'Forma de pagamento':'PIX','Funcionário responsável':'Equipe'};
+ const html=run("receiptHTML(legacyReceipt('purchase',record))");
+ for(const label of ['RECIBO DE COMPRA DE IPHONE','Vendedor exemplo','000000000000001','000000000000002','PROCEDÊNCIA','iCloud/Buscar','Bloqueios e restrições','Assinatura do vendedor','Assinatura do responsável','2.000,00'])assert.ok(html.includes(label),label);
+ const pdf=Buffer.from(run("pdfBytes(legacyReceipt('purchase',record))"));
+ assert.ok(pdf.toString('ascii').startsWith('%PDF-1.4'));
+ const decoded=[...pdf.toString('ascii').matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],'hex').toString('latin1')).join(' ');
+ for(const label of ['PROCEDÊNCIA','iCloud/Buscar','Assinatura do vendedor','Assinatura do responsável','Valor pago'])assert.ok(decoded.includes(label),label);
+ assert.doesNotMatch(run("receiptHTML(legacyReceipt('sale',record))"),/DECLARAÇÃO DE PROCEDÊNCIA/);
+});
+test('new purchase opens the saved purchase receipt when history loads',async()=>{
+ const {run,sandbox}=panelContext(),results={};sandbox.document.querySelector=()=>results;
+ run("user={id:'A',perfil:'Administrador'};page='history';pendingPurchaseReceipt='C1';api=async()=>({compras:[{'ID Compra':'C1',Modelo:'iPhone 15','Valor da compra':1234}]});shell=()=>{};showTicket=x=>{globalThis.opened=x}");
+ await run('render()');assert.equal(sandbox.opened.id,'C1');assert.equal(sandbox.opened.amount,1234);assert.equal(sandbox.opened.purchase,true);assert.equal(run('pendingPurchaseReceipt'),null);
+});

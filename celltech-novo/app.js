@@ -184,6 +184,34 @@ function estimate(){return '<div class="simulation"><strong>Diagnóstico persona
 function summary(steps,f){
  return `<dl class="summary">${steps.slice(0,-1).map(([label],i)=>`<div><dt>${label}</dt><dd>${esc([f.a[i]].flat().join(', '))}<button aria-label="Editar ${label}" data-step="${i}">Editar</button></dd></div>`).join('')}${f.notes?'<div><dt>Detalhes</dt><dd>'+esc(f.notes)+'</dd></div>':''}</dl>`
 }
+function quoteSuccess(f){return '<div class="quoteSuccess"><b>Cotação registrada!</b><p>Seu pedido foi salvo. Se o WhatsApp não abrir, use o botão abaixo.</p><a class="btn full" href="'+esc(f.waUrl)+'">Abrir WhatsApp '+icon('whatsapp')+'</a></div>'}
+function quoteContact(f){
+ if(f.waUrl)return quoteSuccess(f);
+ return '<form id="quoteContact" class="quoteContact"><h2>Seus dados</h2><label>Nome completo<input id="visitor" name="nome" autocomplete="name" maxlength="160" required value="'+esc(f.contact?.name)+'"></label><label>WhatsApp com DDD<input id="phone" name="telefone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required value="'+esc(f.contact?.phone)+'"></label><small>Ao finalizar, salvaremos sua cotação e abriremos o WhatsApp com os dados da avaliação.</small><p id="requestStatus" role="status" aria-live="polite"></p><button type="submit" class="btn full">Finalizar cotação '+icon('whatsapp')+'</button></form>';
+}
+function quoteMessage(f,name,phone,protocol){
+ return 'Olá, CellTech Panamby! Gostaria de receber uma cotação para vender meu iPhone.\n\nNome: '+name+'\nWhatsApp: '+phone+'\n\n'+sale.slice(0,-1).map(([label],i)=>label+': '+[f.a[i]].flat().join(', ')).join('\n')+'\n\nProtocolo: '+protocol+'\nQual valor vocês pagam pelo meu aparelho?';
+}
+async function sendQuote(form,f){
+ const name=form.elements.nome.value.trim(),phone=form.elements.telefone.value.trim(),status=form.querySelector('#requestStatus'),button=form.querySelector('button[type="submit"]');
+ if(f.sending||f.waUrl)return;
+ f.contact={name,phone};
+ if(!name||phone.replace(/\D/g,'').length<10||phone.replace(/\D/g,'').length>13){status.textContent='Informe nome e WhatsApp válidos.';return}
+ if(!liveHost){status.textContent='Envios disponíveis apenas no site oficial.';return}
+ if(!sale.slice(0,-1).every((_,i)=>Array.isArray(f.a[i])?f.a[i].length>0:Boolean(f.a[i]))){status.textContent='Confira todas as respostas da avaliação.';return}
+ f.requestId ||= crypto.randomUUID();
+ const params=new URLSearchParams(location.search),tracking=Object.fromEntries(['utm_source','utm_medium','utm_campaign','gclid','fbclid'].map(k=>[k,params.get(k)||'']));
+ const d={acao:'receberCotacaoSite',idCotacao:'COT-'+f.requestId,nome:name,telefone:phone,modelo:f.a[0],armazenamento:f.a[1],cor:f.a[2],liga:f.a[3],tela:f.a[4].join(' | '),traseira:f.a[5].join(' | '),bateria:f.a[6],pecas:f.a[7].join(' | '),...tracking,pagina:location.pathname,dispositivo:navigator.userAgent};
+ f.sending=true;button.disabled=true;status.textContent='Salvando sua cotação…';
+ try{
+  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),v=await r.json();
+  if(!r.ok||!v.sucesso||!v.idCotacao)throw Error(v.mensagem||'Não foi possível salvar a cotação.');
+  f.waUrl='https://wa.me/5511960688383?text='+encodeURIComponent(quoteMessage(f,name,phone,v.idCotacao));
+  form.outerHTML=quoteSuccess(f);
+  try{location.assign(f.waUrl)}catch{}
+ }catch(e){status.textContent=e.message||'Não foi possível salvar. Tente novamente.';button.disabled=false}
+ finally{f.sending=false}
+}
 function flow(fix){
  const f=forms[fix?'assistencia':'vender'],steps=fix?repair:sale,k=f.step
  const [title,q,items,multi]=steps[k],values=k===1&&!fix?memory(f.a[0]):items
@@ -191,7 +219,7 @@ function flow(fix){
  const how=fix?'Assistência técnica':'Vender meu iPhone'
  const picked=f.a[k]||[]
  const choices=values?.map((x,i)=>`<button class="choice" data-choice="${i}" aria-pressed="${multi?picked.includes(x):picked===x}">${thumb(k,x,i,fix)}<span>${x}</span><i>${icon('check',16)}</i></button>`).join('')
- const body=!k?`${search('modelQuery','Digite o modelo, por exemplo, 15 Pro')}<div class="suggestLine"><small id="resultsLabel">Modelos populares</small><button data-action="all">Todos os modelos</button></div><div id="suggestions"></div>`:final?`${summary(steps,f)}${fix?estimate(f):""}<small>${fix?'O orçamento depende da análise técnica na loja.':'A equipe confirma a proposta após avaliar o aparelho na loja.'}</small><button class="btn full" data-action="prepare">Preparar mensagem ${icon('arrow')}</button>`:`${multi?'<p>Selecione todas as opções que se aplicam.</p>':''}${k===6&&!fix?'<p>Veja em Ajustes → Bateria → Saúde da Bateria.</p>':''}<div class="choices ${values.length<4?'single':''}">${choices}</div>${!fix&&k===3&&!f.review?'<button class="shortcut" data-action="perfect">Aparelho em perfeito estado? <b>Revisar condições →</b></button>':''}${fix?`<label class="notes">Detalhes adicionais (opcional)<textarea id="details" maxlength="500" placeholder="Quando começou o problema?">${esc(f.notes)}</textarea></label>`:''}${multi?`<button class="btn full" data-action="next" ${picked.length?'':'disabled'}>${fix?'Continuar':k===steps.length-2?'Revisar':'Continuar'} ${icon('arrow')}</button>`:''}`
+ const body=!k?`${search('modelQuery','Digite o modelo, por exemplo, 15 Pro')}<div class="suggestLine"><small id="resultsLabel">Modelos populares</small><button data-action="all">Todos os modelos</button></div><div id="suggestions"></div>`:final?`${summary(steps,f)}${fix?estimate(f):""}<small>${fix?'O orçamento depende da análise técnica na loja.':'A equipe confirma a proposta após avaliar o aparelho na loja.'}</small>${fix?'<button class="btn full" data-action="prepare">Preparar mensagem '+icon('arrow')+'</button>':quoteContact(f)}`:`${multi?'<p>Selecione todas as opções que se aplicam.</p>':''}${k===6&&!fix?'<p>Veja em Ajustes → Bateria → Saúde da Bateria.</p>':''}<div class="choices ${values.length<4?'single':''}">${choices}</div>${!fix&&k===3&&!f.review?'<button class="shortcut" data-action="perfect">Aparelho em perfeito estado? <b>Revisar condições →</b></button>':''}${fix?`<label class="notes">Detalhes adicionais (opcional)<textarea id="details" maxlength="500" placeholder="Quando começou o problema?">${esc(f.notes)}</textarea></label>`:''}${multi?`<button class="btn full" data-action="next" ${picked.length?'':'disabled'}>${fix?'Continuar':k===steps.length-2?'Revisar':'Continuar'} ${icon('arrow')}</button>`:''}`
  return `<section class="wrap wizard ${fix?'fix':''}"><aside>${fix?`<div class="repairPhoto editorial"><img decoding="sync" src="${asset('store')}" alt="Manutenção de um iPhone"></div>`:f.a[0]?modelThumb(f.a[0]):`<div class="quotePhoto portrait"><img decoding="sync" src="${asset('venda')}" alt="iPhones"></div>`}<div class="caption">${fix?'Diagnóstico em loja':esc(f.a[0]||'Avaliação gratuita')}<small>${fix?'Da tela à placa, com atendimento presencial.':esc(f.a.slice(1,3).filter(Boolean).join(' · ')||'Proposta pelo WhatsApp e pagamento via Pix.')}</small></div></aside>
  <div class="questions phase-${k}"><div class="progressHead"><button data-action="back" aria-label="Voltar">${icon('back',19)}</button><span>${how}</span><small>${k+1} de ${steps.length}</small></div><progress value="${k+1}" max="${steps.length}" aria-label="Progresso"></progress>${k?`<button class="chosen" data-step="0">${modelThumb(f.a[0])}${esc(f.a[0])} · Alterar</button>`:''}<h1>${q}</h1>${!k?`<p class="hint">${fix?'Escolha o modelo para indicar o problema e solicitar orçamento.':'Escolha o modelo para começar. A proposta será confirmada pela equipe.'}</p>`:''}${body}${!k&&f.a[0]?'<button class="inline" data-action="restart">Recomeçar avaliação</button>':''}</div></section>`
 }
@@ -279,7 +307,7 @@ document.addEventListener('click',async e=>{
   return
  }
  if(model){chooseModel(model);return}
- if(step!==undefined){f.review=f.step===steps.length-1;f.step=+step;render();return}
+ if(step!==undefined){if(f.sending)return;if(route==='vender'&&f.waUrl){delete f.waUrl;delete f.requestId}f.review=f.step===steps.length-1;f.step=+step;render();return}
  if(choice!==undefined){
   const k=f.step
   const [,,options,multi]=steps[k]
@@ -304,7 +332,7 @@ document.addEventListener('click',async e=>{
  case 'photoPrev':case 'photoNext':selectPhoto(products.find(x=>x.id===productId),photoIndex+(action==='photoNext'?1:-1));break
  case 'zoom':{const p=products.find(x=>x.id===productId);if(p)openBox(p.name,galleryImage(p)+'<small>'+galleryCaption(p)+'</small>','zoom');break}
  case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${p.gb} GB, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
- case 'back':if(f.review){f.review=false;f.step=steps.length-1;render();break}if(f.step){f.step--;render()}else location.hash='inicio';break
+ case 'back':if(f?.sending)break;if(route==='vender'&&f.waUrl){delete f.waUrl;delete f.requestId}if(f.review){f.review=false;f.step=steps.length-1;render();break}if(f.step){f.step--;render()}else location.hash='inicio';break
  case 'restart':forms[route]={a:[],step:0};render();break
  case 'all':openBox('Escolha a família',`<div class="families">${['17','16','15','14','13','12','11','X','SE'].map(x=>`<details><summary>iPhone ${x==='X'?'X / XS / XR':x} ${icon('plus',17)}</summary>${models.filter(m=>m.startsWith('iPhone '+x)).map(m=>`<button data-model="${m}">${m} ${icon('next',15)}</button>`).join('')}</details>`).join('')}</div>`);break
  case 'next':f.step=f.review?steps.length-1:f.step+1;f.review=false;render();break
@@ -312,8 +340,12 @@ document.addEventListener('click',async e=>{
  case 'copy':try{await navigator.clipboard.writeText(chatText);el.textContent='Mensagem copiada'}catch{const range=document.createRange();range.selectNodeContents($('.msg'));getSelection().removeAllRanges();getSelection().addRange(range);el.textContent='Texto selecionado para copiar'}break
  }
 })
+document.addEventListener('submit',e=>{
+ if(e.target.id==='quoteContact'){e.preventDefault();void sendQuote(e.target,forms.vender)}
+})
 document.addEventListener('input',e=>{
  const el=e.target
+ if(el.closest?.('#quoteContact'))forms.vender.contact={name:$('#visitor')?.value||'',phone:$('#phone')?.value||''}
  if(el.id==='catalogQuery'){filter.q=el.value;listings()}
  if(el.id==='modelQuery'){selectedModelList(el.value);$('#resultsLabel').textContent=el.value?'Resultados':'Modelos populares'}
  if(el.id==='details')forms.assistencia.notes=el.value

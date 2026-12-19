@@ -142,7 +142,20 @@ document.addEventListener('click',e=>{
  case 'print':window.print();break
  }
 })
+const purchaseClauses=[
+ '1. Procedência e titularidade. O vendedor declara ser o legítimo proprietário do aparelho ou estar autorizado a vendê-lo, de origem lícita, livre de furto, roubo, fraude, gravames e direitos de terceiros, salvo ressalvas expressamente registradas neste recibo.',
+ '2. Bloqueios e restrições. O vendedor responde por qualquer bloqueio de IMEI, iCloud/Buscar, ativação, operadora, financiamento ou outra restrição decorrente de fato anterior à compra ou de ato do vendedor, ainda que identificada posteriormente.',
+ '3. Regularização. O vendedor compromete-se a solucionar as restrições de sua responsabilidade. Se a regularização for inviável, deverá restituir o valor recebido, com devolução do aparelho quando legalmente possível, sem prejuízo das responsabilidades legais cabíveis.',
+ '4. Aceite e quitação. Ao assinar, o vendedor confirma os dados, o recebimento do valor indicado e a ciência das declarações acima.'
+];
+function purchaseReceiptLines(x){
+ const lines=[['eyebrow','CELLTECH PANAMBY'],['title',/iphone/i.test(x.model||x.name)?'RECIBO DE COMPRA DE IPHONE':'RECIBO DE COMPRA DE APARELHO'],['text','Rua Itapaiúna, 2960 · Vila Andrade · São Paulo | WhatsApp (11) 97703-0517'],['text','Nº '+x.id+'  |  Data: '+date(x.date)],['rule','VENDEDOR (DECLARANTE)'],['bold',x.client||'—'],['text','CPF: '+(x.cpf||'—')+'  |  Telefone: '+(x.phone||'—')],['rule','COMPRADORA'],['text','CellTech Panamby  |  Responsável: '+(x.seller||'—')],['rule','APARELHO ADQUIRIDO'],['bold',[x.model,x.capacity,x.color].filter(Boolean).join(' · ')||x.name],['text','IMEI: '+(x.imei||'—')+'  |  IMEI 2: '+(x.imei2||'—')],['total','Valor pago: '+money(x.amount)],['text','Forma de pagamento: '+(x.pay||'—')]];
+ if(x.notes)lines.push(['text','Ressalvas / observações: '+x.notes]);
+ lines.push(['rule','DECLARAÇÃO DE PROCEDÊNCIA E RESPONSABILIDADE'],...purchaseClauses.map(v=>['clause',v]),['signature','Assinatura do vendedor / declarante'],['signature','Assinatura do responsável pela CellTech Panamby'],['text','Documento comercial. Não substitui documento fiscal.']);
+ return lines;
+}
 function receiptLines(x){
+ if(x.purchase)return purchaseReceiptLines(x);
  const doc=x.docType||'RECIBO DE VENDA'
  const lines=[['eyebrow','C   /   CELLTECH PANAMBY'],['title',x.store||db.config[0].name],['text','Rua Itapaiúna, 2960 · Vila Andrade · São Paulo'],['text','WhatsApp (11) 97703-0517'],['rule',doc+'   Nº '+x.id+'   ·   '+date(x.date)],['text','Documento comercial · Não substitui documento fiscal'],['rule','CLIENTE'],['text','Nome: '+x.client],['text','Telefone: '+(x.phone||'—')],['text','CPF: '+(x.cpf||'—')],['text','Vendedor: '+(x.seller||find('staff',x.staff)?.name||'—')],['rule','ITENS']]
  for(let l of x.items||[{name:x.name,qty:x.qty||1,price:cents(x.amount/(x.qty||1)),cut:0,desc:find('stock',x.product)?.imei}]){
@@ -163,9 +176,19 @@ function receiptLines(x){
 }
 function showTicket(x){
  ticket=x
- openDialog('Venda #'+x.id,receiptHTML(x,x.docType||'RECIBO DE VENDA')+'<div class=\"tools\">'+posBtn('Baixar PDF','download','primary')+posBtn('Imprimir','print')+posBtn('WhatsApp / compartilhar','share')+'</div><small id=\"shareHint\">Revise os dados antes de compartilhar. Nenhum envio automático.</small>')
+ openDialog((x.purchase?'Compra #':'Venda #')+x.id,receiptHTML(x,x.docType||'RECIBO DE VENDA')+'<div class=\"tools\">'+posBtn('Baixar PDF','download','primary')+posBtn('Imprimir','print')+posBtn('WhatsApp / compartilhar','share')+'</div><small id=\"shareHint\">Revise os dados antes de compartilhar. Nenhum envio automático.</small>')
 }
 // PDF A4 local, fontes padrão WinAnsi, vários itens e páginas.
+function wrapPurchasePDF(text,max){
+ const chunks=[];let line='';
+ for(let word of text.split(/\s+/)){
+  while(word.length>max){if(line){chunks.push(line);line=''}chunks.push(word.slice(0,max));word=word.slice(max)}
+  if(line&&line.length+word.length+1>max){chunks.push(line);line=''}
+  line+=(line?' ':'')+word;
+ }
+ if(line)chunks.push(line);
+ return chunks.length?chunks:[''];
+}
 function pdfBytes(x){
  const objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']
  const pages=[]
@@ -176,14 +199,16 @@ function pdfBytes(x){
  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${n+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}endstream`)
  }
  for(let [type,line] of receiptLines(x)){
- const size=type==='title'?22:type==='total'?18:type==='eyebrow'?10:11
- const chunks=String(line).normalize('NFC').replace(/[\r\n\t]/g,' ').replace(/[^ -~\u00a0-\u00ff]/g,'-').match(size>11?/.{1,22}/g:/.{1,52}/g)||['']
+ const size=x.purchase?(type==='title'?18:type==='total'?15:type==='rule'||type==='bold'?11:10):(type==='title'?22:type==='total'?18:type==='eyebrow'?10:11)
+ const cleaned=String(line).normalize('NFC').replace(/[\r\n\t]/g,' ').replace(/[^ -~\u00a0-\u00ff]/g,'-')
+ const chunks=x.purchase?wrapPurchasePDF(cleaned,size===18?39:size===15?50:83):(cleaned.match(size>11?/.{1,22}/g:/.{1,52}/g)||[''])
  for(let str of chunks){
- if(y<68){if(stream)pageEnd();stream='1 1 1 rg 0 0 595 842 re f\n1 .77 .16 rg 44 794 507 5 re f\n.35 .37 .4 rg BT /F1 9 Tf 44 29 Td (CellTech   /   #'+String(x.id).replace(/[^a-zA-Z0-9_-]/g,'')+'   /   '+(pages.length+1)+') Tj ET\n';y=756}
- if(type==='rule'){stream+='.88 .89 .91 rg 44 '+(y+6)+' 507 1 re f\n';y-=11}
+ if(y<(type==='signature'?100:68)){if(stream)pageEnd();stream='1 1 1 rg 0 0 595 842 re f\n1 .77 .16 rg 44 794 507 5 re f\n.35 .37 .4 rg BT /F1 9 Tf 44 29 Td (CellTech   /   #'+String(x.id).replace(/[^a-zA-Z0-9_-]/g,'')+'   /   '+(pages.length+1)+') Tj ET\n';y=756}
+ if(type==='signature'){y-=15;stream+='.55 .57 .6 rg 44 '+(y+11)+' 300 1 re f\n';}
+ if(type==='rule'){stream+='.88 .89 .91 rg 44 '+(y+6)+' 507 1 re f\n';y-=x.purchase?6:11}
  const hex=Array.from(str,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('')
- stream+=`.09 .105 .13 rg BT /F${type==='text'?1:2} ${size} Tf 44 ${y} Td <${hex}> Tj ET\n`
- y-=size+12
+ stream+=`.09 .105 .13 rg BT /F${['text','clause','signature'].includes(type)?1:2} ${size} Tf 44 ${y} Td <${hex}> Tj ET\n`
+ y-=size+(x.purchase?(type==='signature'?13:5):12)
  }
  }
  pageEnd();objects[2]='<< /Type /Pages /Kids ['+pages.join(' ')+'] /Count '+pages.length+' >>'

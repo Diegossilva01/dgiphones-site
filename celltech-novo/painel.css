@@ -185,3 +185,12 @@ button:disabled{opacity:.55;cursor:default}
 .tag.siteStatus.published{background:#d9f7e4;color:#146534}
 .tag.siteStatus.hidden{background:#fff0b8;color:#805500}
 .tag.siteStatus.reserved{background:#ffe1e1;color:#a21b1b}
+
+.purchaseDoc{font-size:13px;line-height:1.45}
+.purchaseDoc .doc-title{font-size:22px;margin:12px 0}
+.purchaseDoc .doc-rule{margin-top:12px;padding-top:8px;font-size:12px;letter-spacing:.025em}
+.purchaseDoc .doc-muted{margin:4px 0;color:#3e4652}
+.purchaseDoc .doc-total{font-size:19px;padding:10px 0 0;margin-top:12px}
+.doc-clause{font-size:12px;margin:7px 0;color:#292c32;white-space:normal}
+.doc-signature{font-size:11px;border-top:1px solid #333;margin:34px 0 12px;padding-top:5px;max-width:360px;text-align:center;break-inside:avoid}
+@media print{.purchaseDoc .doc-clause{break-inside:avoid}.purchaseDoc .doc-signature{margin-top:23px}.purchaseDoc{padding:14px}.purchaseDoc footer{margin-top:10px}}
