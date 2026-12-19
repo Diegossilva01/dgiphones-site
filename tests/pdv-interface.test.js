@@ -142,6 +142,6 @@ test('Celulares shows actual storefront publication status instead of redundant 
  sandbox.document.querySelector=()=>results;
  run("page='stock';db.stock=['Publicado','Oculto','Reservado',''].map((status,i)=>stockRecord({'ID Estoque':String(i),Modelo:'iPhone',Status:'Disponível','Status site':status}));activeData=db.stock;drawResults()");
  assert.match(results.innerHTML,/<th>Status no site<\/th>/);
- for(const label of ['Publicado','Oculto','Reservado'])assert.ok(results.innerHTML.includes('class="tag">'+label+'</span>'));
+ for(const [label,color] of [['Publicado','published'],['Oculto','hidden'],['Reservado','reserved']])assert.ok(results.innerHTML.includes('class="tag siteStatus '+color+'">'+label+'</span>'));
  assert.doesNotMatch(results.innerHTML,/class="tag">Disponível/);
 });

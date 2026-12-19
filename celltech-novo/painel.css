@@ -181,3 +181,7 @@ button:disabled{opacity:.55;cursor:default}
 .realThumb .photoFallback small,.pick .photoFallback small{font-size:8px;line-height:1.1;text-align:center;margin:1px 0 2px;max-width:100%}
 .realThumb img[hidden],.realThumb .photoFallback[hidden]{display:none!important}
 @media(max-width:550px){.pick>.thumb.realThumb{width:58px;height:58px;flex-basis:58px}.realThumb .photoFallback small,.pick .photoFallback small{font-size:7px}}
+
+.tag.siteStatus.published{background:#d9f7e4;color:#146534}
+.tag.siteStatus.hidden{background:#fff0b8;color:#805500}
+.tag.siteStatus.reserved{background:#ffe1e1;color:#a21b1b}
