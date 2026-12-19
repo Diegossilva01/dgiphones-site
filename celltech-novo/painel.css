@@ -262,3 +262,11 @@ main td:is([data-label="A pagar"],[data-label="Desconto"],[data-label="Atrasos"]
 @media(max-width:650px){.cards .metricCard{border-radius:12px;border-top-width:3px}}
 
 .tag.green{color:var(--positive);background:var(--positive-bg)}.tag.negative{color:var(--danger);background:var(--danger-bg)}.tag.amber{color:var(--warning);background:var(--warning-bg)}
+
+/* Cada indicador da visão geral tem identidade cromática própria. */
+body{--teal:#087d82;--teal-bg:#e4f7f7;--teal-line:#bce5e6;--rose:#a23c69;--rose-bg:#fcecf4;--rose-line:#f1c5da;--slate:#455d71;--slate-bg:#ecf1f5;--slate-line:#cbd9e3}
+body.dark{--teal:#8ce2e3;--teal-bg:#183c40;--teal-line:#35696b;--rose:#f3a9ce;--rose-bg:#482b3e;--rose-line:#71415c;--slate:#b7cee0;--slate-bg:#2b3745;--slate-line:#455a70}
+.tone-teal{--tone:var(--teal);--tone-bg:var(--teal-bg);--tone-line:var(--teal-line)}
+.tone-rose{--tone:var(--rose);--tone-bg:var(--rose-bg);--tone-line:var(--rose-line)}
+.tone-slate{--tone:var(--slate);--tone-bg:var(--slate-bg);--tone-line:var(--slate-line)}
+.cards .metricCard{border-top-width:4px}

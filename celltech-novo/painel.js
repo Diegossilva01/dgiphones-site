@@ -31,6 +31,8 @@ function revenueChart(days){
 function metricTone(t,v){
  const s=norm(t).trim();
  if(s.includes('negad')||((s.includes('lucro')||s.includes('faturamento'))&&/[-−]/.test(String(v))))return 'danger';
+ const dashboardTones={'faturamento hoje':'teal','faturamento do mes':'info','lucro no mes':'positive','estoque disponivel':'neutral','vendas no mes':'rose','ticket medio':'slate','compras no mes':'warning'};
+ if(Object.hasOwn(dashboardTones,s))return dashboardTones[s];
  if(s.includes('faturamento')||s.includes('lucro')||s.includes('aprovad'))return 'positive';
  if(s.includes('pendente')||s.includes('compras')||s.includes('despesas'))return 'warning';
  if(s.includes('estoque')||s.includes('vendas'))return 'info';
