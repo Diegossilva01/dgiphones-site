@@ -46,14 +46,16 @@ function retryPhoto(img){
  img.hidden=true;const f=img.parentElement.querySelector('.photoFallback');if(f)f.hidden=false;
 }
 document.addEventListener('error',e=>{if(e.target.matches?.('.realThumb img'))retryPhoto(e.target)},true);
-const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor';
+const isAdmin=()=>norm(user?.perfil).trim()==='administrador',isReseller=()=>norm(user?.perfil).trim()==='revendedor';
+const canManageProducts=()=>pdv&&isAdmin();
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
 }
 const stockRecord=r=>({id:String(r['ID Estoque']),name:r.Modelo||'Aparelho',gb:r.Armazenamento||'',color:r.Cor||'',imei:r.IMEI||'',imei2:r['IMEI 2']||'',pix:value(r['Preço site']),cost:value(r['Valor de custo']),state:r.Status,photo:stockPhoto(r),photos:stockPhotos(r),raw:r})
 const productRecord=r=>({id:String(r['ID Produto']),name:r.Descricao,sku:r.SKU||'',qty:Number(r.Quantidade),pix:value(r['Preço de venda']),cost:value(r['Valor de custo']),state:r.Status,raw:r})
-async function loadStock(){const x=await api('listarEstoque');db.stock=x.estoque.map(stockRecord);db.goods=pdv?(await api('listarProdutosPDV')).produtos.map(productRecord):[]}
+async function loadProducts(){db.goods=pdv?(await api('listarProdutosPDV')).produtos.map(productRecord):[]}
+async function loadStock(){const x=await api('listarEstoque');db.stock=x.estoque.map(stockRecord);await loadProducts()}
 function openDialog(title,content){modal.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+btn('Fechar','close')+'</div>'+content;if(!modal.open)modal.showModal();modal.scrollTop=0}
 let timeout
 function notify(t){$('#toast').textContent=t;clearTimeout(timeout);timeout=setTimeout(()=>$('#toast').textContent='',6000)}
@@ -82,13 +84,15 @@ async function render(){
    const r=v.resumo;const max=Math.max(1,...v.grafico.map(x=>x.faturamento))
    shell(cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento dos últimos 30 dias','<div class="chartBars">'+v.grafico.map(x=>'<div title="'+esc(x.data+' · '+money(x.faturamento))+'"><i style="height:'+Math.max(0,100*x.faturamento/max)+'%"></i><small>'+esc(x.data)+'</small></div>').join('')+'</div>')+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
  }else if(view==='pos'||view==='stock'||view==='goods'){
-   await loadStock();if(gen!==generation)return
+   if(view==='goods')await loadProducts();else await loadStock();if(gen!==generation)return
    if(view==='pos'){if(!pdv){shell(panel('Caixa em validação','<p>As operações de Caixa estão temporariamente indisponíveis.</p>'));return}
      const pending=sessionStorage.getItem('ctPendingPDV');if(pending){const v=await api('listarVendasPDV',{pesquisa:'PDV-'+pending});if(gen!==generation)return;const match=v.vendas.find(r=>r['ID Caixa']==='PDV-'+pending);if(match){sessionStorage.removeItem('ctPendingPDV');shell(posView());refreshPOS();showTicket(pdvReceipt(match));return}if(!pendingSale){shell(panel('Conferência de venda','<p>Uma solicitação anterior ficou sem confirmação. Consulte o histórico antes de iniciar outra venda. Identificador: '+esc(pending)+'</p>'+btn('Consultar novamente','refresh')));return}}
      shell(posView());refreshPOS()
    }else{
      activeData=view==='stock'?db.stock:db.goods
-     shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar"></div><div id="results"></div>',view==='stock'?'<a class="primary" href="#purchase">Nova compra</a>':pdv&&isAdmin()?btn('Novo produto','newProduct','primary'):'');drawResults()
+     const productTools=view==='goods'&&canManageProducts()?btn('＋ Cadastrar produto','newProduct','primary'):'';
+     const productNotice=view==='goods'&&pdv&&!canManageProducts()?'<p class="notice">O seu perfil permite consultar os produtos. O cadastro e a edição são restritos aos administradores.</p>':'';
+     shell(productNotice+'<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar"></div><div id="results"></div>',view==='stock'?'<a class="primary" href="#purchase">Nova compra</a>':productTools);drawResults()
    }
  }else if(view==='sales'||view==='history'||view==='crm'||view==='os'){
    let nextData=[]
@@ -106,7 +110,7 @@ function drawResults(){
  const search=norm(query),include=x=>norm(JSON.stringify(x)).includes(search)
  let rows=[]
  if(page==='stock'){$('#results').innerHTML=table('Foto|Modelo|Capacidade|IMEI|Status no site|Valor de venda|Ação',activeData.filter(x=>norm(x.state).trim()==='disponivel'&&include(x)).map(x=>[thumb(x),esc(x.name),esc(x.gb),esc(x.imei),siteStatusTag(x.raw?.['Status site']),x.pix?money(x.pix):'—',nbtn('Editar','stock',db.stock.indexOf(x))]));return}
- if(page==='goods'){$('#results').innerHTML=pdv?table('Produto|SKU|Quantidade|Status|Preço|Ação',activeData.filter(include).map(x=>[esc(x.name),esc(x.sku),esc(x.qty),tag(x.state),money(x.pix),isAdmin()?btn('Editar','product:'+x.id):'—'])):'<p>Estoque de produtos em homologação.</p>';return}
+ if(page==='goods'){$('#results').innerHTML=pdv?table('Produto|SKU|Quantidade|Status|Preço|Ação',activeData.filter(include).map(x=>[esc(x.name),esc(x.sku),esc(x.qty),tag(x.state),money(x.pix),canManageProducts()?btn('Editar','product:'+x.id,'productEdit'):'Somente consulta'])):'<p>Estoque de produtos em homologação.</p>';return}
  rows=activeData.map((x,i)=>({...x,i})).filter(include)
  if(page==='crm'){$('#results').innerHTML=table('Tipo|Cliente|Contato|Modelo|Situação|Ação',rows.map(({raw:r,i})=>[esc(r.tipo),esc(r.nome||'—'),esc(r.whatsapp),esc(r.modelo),tag(r.status),btn('Atender','lead:'+i)]));return}
  if(page==='os'){$('#results').innerHTML=table('Nº OS|Cliente|Aparelho|Status|Valor|Documento',rows.map(({raw:r,i})=>[esc(r['ID OS']),esc(r['Nome do cliente']),esc(r['Aparelho / produto']),tag(r.Status),money(value(r.Valor)),btn('Ver OS','receipt:'+i)+' '+nbtn('Situação','osStatus',i)+' '+nbtn('Custo','osCost',i)]));return}
@@ -115,7 +119,7 @@ function drawResults(){
 function productForm(id){
  let p=find('goods',id),r=p?.raw||{},f=[['name','Descrição','text'],['sku','SKU','?'],['qty','Quantidade','n'],['cost','Custo unitário','n'],['price','Preço unitário','n'],['status','Status',['Ativo','Inativo']],['password','Confirme sua senha','password']]
  openDialog(p?'Editar produto':'Novo produto','<form id="productForm"><div class="fields">'+f.map(x=>field(x,{name:p?.name,sku:p?.sku,qty:p?.qty??0,cost:p?.cost??0,price:p?.pix,status:p?.state||'Ativo'})).join('')+'</div><p role="alert" id="formError"></p><button class="primary">Salvar produto</button></form>')
- $('#productForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),d=Object.fromEntries(new FormData(e.target));b.disabled=true;try{await api('salvarProdutoPDV',{idProduto:p?.id,versao:r.Versao,descricao:d.name,sku:d.sku,quantidade:Number(d.qty),custoCentavos:cents(d.cost),precoCentavos:cents(d.price),status:d.status,senhaConfirmacao:d.password});modal.close();await render()}catch(e){$('#formError').textContent=e.message;b.disabled=false}}
+ $('#productForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button'),d=Object.fromEntries(new FormData(e.target));b.disabled=true;try{await api('salvarProdutoPDV',{idProduto:p?.id,versao:r.Versao,descricao:d.name,sku:d.sku,quantidade:Number(d.qty),custoCentavos:cents(d.cost),precoCentavos:cents(d.price),status:d.status,senhaConfirmacao:d.password});modal.close();await render();notify(p?'Produto atualizado.':'Produto cadastrado.')}catch(e){$('#formError').textContent=e.message;b.disabled=false}}
 }
 function leadForm(i){
  const r=activeData[i].raw,opts=['Novo','Em contato','Atendido',r.tipo==='cotacao'?'Celular comprado':'Serviço finalizado','Oferta recusada']
@@ -147,7 +151,7 @@ document.addEventListener('click',async e=>{
  if(action==='menu'){document.body.classList.toggle('compact');return}
  if(action==='logout'){if(busy)return;try{await api('logout');resetCart();user=null;loginScreen()}catch(e){notify(e.message)}return}
  if(action==='refresh'){render();return}
- if((action==='newProduct'||action==='product')&&pdv&&isAdmin()){productForm(id);return}
+ if(action==='newProduct'||action==='product'){if(!canManageProducts()){notify('Seu perfil não permite alterar produtos.');return}if(action==='product'&&!find('goods',id)){notify('Produto não encontrado. Atualize o estoque.');return}productForm(id);return}
  if(action==='lead'){leadForm(+id);return}
  if(action==='cancelSale'&&isAdmin()&&pdv){const r=activeData[+id]?.raw;if(!r||r['Status Venda']==='Estornada')return;openDialog('Estornar venda '+r['ID Caixa'],'<p>Estorno contábil: devolve os itens ao estoque e anula a venda. Não envia dinheiro ao cliente; confirme que a devolução financeira foi resolvida. Comissões aprovadas devem ser revisadas antes.</p><form id="cancelSaleForm"><label>Motivo<textarea name="motivo" required maxlength="500"></textarea></label><label>Confirme sua senha<input name="senhaConfirmacao" type="password" autocomplete="current-password" required></label><p id="cancelError" role="alert"></p><button class="primary">Confirmar estorno</button></form>');$('#cancelSaleForm').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{await api('estornarVendaPDV',{idVenda:r['ID Caixa'],...Object.fromEntries(new FormData(e.target))});modal.close();await render();notify('Venda estornada e estoque atualizado.')}catch(e){$('#cancelError').textContent=e.message;b.disabled=false}};return}
  if(action==='receipt'){const {kind,raw}=activeData[+id];showTicket(kind==='pdv'?pdvReceipt(raw):legacyReceipt(kind,raw));return}

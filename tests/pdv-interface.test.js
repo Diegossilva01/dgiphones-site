@@ -204,3 +204,14 @@ test('new purchase opens the saved purchase receipt when history loads',async()=
  run("user={id:'A',perfil:'Administrador'};page='history';pendingPurchaseReceipt='C1';api=async()=>({compras:[{'ID Compra':'C1',Modelo:'iPhone 15','Valor da compra':1234}]});shell=()=>{};showTicket=x=>{globalThis.opened=x}");
  await run('render()');assert.equal(sandbox.opened.id,'C1');assert.equal(sandbox.opened.amount,1234);assert.equal(sandbox.opened.purchase,true);assert.equal(run('pendingPurchaseReceipt'),null);
 });
+
+test('produtos e acessórios mostram cadastro e edição para perfil autorizado, sem depender do estoque de celulares',async()=>{
+ const {run,sandbox}=panelContext();
+ const result={innerHTML:''};sandbox.document.querySelector=s=>s==='#results'?result:{addEventListener(){}};
+ run("user={id:'A',perfil:'Administrador'};pdv=true;page='goods';api=async a=>{if(a!=='listarProdutosPDV')throw Error('Consulta indevida');return {produtos:[{'ID Produto':'PROD-1',Descricao:'Cabo',Quantidade:3,Status:'Ativo','Preço de venda':30}]}};shell=(html,extra)=>{globalThis.rendered=html;globalThis.extra=extra}");
+ await run('render()');
+ assert.match(sandbox.extra,/data-act="newProduct".*Cadastrar produto/);
+ assert.match(result.innerHTML,/data-act="product:PROD-1".*Editar/);
+ run("user={id:'R',perfil:'Revendedor'};drawResults()");
+ assert.doesNotMatch(result.innerHTML,/data-act="product:/);
+});
