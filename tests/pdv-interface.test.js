@@ -96,3 +96,32 @@ test('Celulares lists only available phones and preserves original record indexe
  assert.equal(run('db.stock.length'),3);
  run("query='vendido';drawResults()");assert.doesNotMatch(results.innerHTML,/iPhone Vendido/);
 });
+test('Nova compra renders all purchase fields inline, without a second open-form button',async()=>{
+ const {run,sandbox}=panelContext(),node={};
+ sandbox.document.querySelector=()=>node;
+ await run("page='purchase';shell=html=>{globalThis.rendered=html};renderNative('purchase',generation)"); 
+ assert.match(sandbox.rendered,/<form id="nativeForm">/);
+ assert.match(sandbox.rendered,/name="nome"/);
+ assert.match(sandbox.rendered,/name="imei"/);
+ assert.match(sandbox.rendered,/name="fotosData"[^>]*multiple/);
+ assert.match(sandbox.rendered,/<button class="primary">Cadastrar compra<\/button>/);
+ assert.doesNotMatch(sandbox.rendered,/data-act="native:purchase/);
+});
+test('public storefront renders the complete photo list with selectable thumbnails',()=>{
+ const nodes=new Map();const get=x=>{if(!nodes.has(x))nodes.set(x,{});return nodes.get(x)};
+ const sandbox={document:{querySelector:get,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{origin:'https://www.celltechpanamby.com.br',hostname:'www.celltechpanamby.com.br'},URL,Intl};
+ vm.createContext(sandbox);vm.runInContext(read('app.js').replace(/\nrender\(\)\nrefresh\(\)\s*$/,''),sandbox);
+ const run=x=>vm.runInContext(x,sandbox);
+ run("globalThis.p=catalogEntry({id:'E',modelo:'iPhone 15',preco:2100,fotos:['/api/foto?id=one','/api/foto?id=two','/api/foto?id=three','/api/foto?id=one','javascript:alert(1)'],foto:'/api/foto?id=one'},0)");
+ assert.equal(run('p.photos.length'),3);
+ const card=run('product(p)'),d=run('detail(p)');
+ for(const [i,id] of ['one','two','three'].entries()){
+  assert.match(card,new RegExp('id='+id));assert.match(d,new RegExp('id='+id));assert.ok(card.includes('#produto/E/'+i));
+ }
+ assert.match(card,/3 fotos/);
+ assert.match(d,/Foto 1 de 3/);
+ run('selectPhoto(p,2)');assert.match(get('#galleryMain').innerHTML,/id=three/);assert.equal(get('#galleryCaption').textContent,'Foto 3 de 3');
+ run('selectPhoto(p,3)');assert.match(get('#galleryMain').innerHTML,/id=one/);
+ assert.doesNotMatch(d,/javascript:/);
+ assert.match(run("detail(catalogEntry({id:'N',modelo:'iPhone 13',preco:1000},0))"),/Imagem ilustrativa/);
+});

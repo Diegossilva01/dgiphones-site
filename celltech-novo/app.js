@@ -35,14 +35,19 @@ const adminLink='<a class="adminLink" href="/painel.html">Acessar painel</a>'
 const btn=(route,label,cls='btn')=>`<a class="${cls}" href="#${route}">${label} ${icon('arrow',18)}</a>`
 const links=nav.map(([path,label])=>`<a href="#${path}">${label}</a>`).join('')
  $('header').innerHTML=`<div class="wrap row">${logo}<nav id="nav">${links}</nav>${adminLink}${contact}<button class="hamb" aria-controls="nav" aria-expanded="false" aria-label="Menu">${icon('menu',25)}</button></div>`
-$('footer').innerHTML=`<div class="wrap"><div class="foot"> <div>${logo}<p>Vila Andrade, São Paulo · SP</p></div><div><b>Explore</b>${links}</div><div><b>Atendimento</b><a href="${wa}" target="_blank" rel="noopener">(11) 97703-0517</a><a href="#duvidas">Perguntas frequentes</a><a href="${maps}" target="_blank" rel="noopener">Como chegar ↗</a></div></div><div class="end"><span>© 2026 CellTech Panamby</span><span>Imagens ilustrativas</span><button data-action="privacy">Privacidade</button></div></div>`
+$('footer').innerHTML=`<div class="wrap"><div class="foot"> <div>${logo}<p>Vila Andrade, São Paulo · SP</p></div><div><b>Explore</b>${links}</div><div><b>Atendimento</b><a href="${wa}" target="_blank" rel="noopener">(11) 97703-0517</a><a href="#duvidas">Perguntas frequentes</a><a href="${maps}" target="_blank" rel="noopener">Como chegar ↗</a></div></div><div class="end"><span>© 2026 CellTech Panamby</span><span>Fotos reais quando disponíveis</span><button data-action="privacy">Privacidade</button></div></div>`
 let products=[], catalogError='', catalogLoading=true
-const safePhoto=x=>{try{const u=new URL(x,location.origin);return (u.protocol==='https:'||u.origin===location.origin)&&x?u.href:''}catch{return ''}}
+const safePhoto=x=>{if(typeof x!=='string'||!x.trim())return '';try{const u=new URL(x.trim(),location.origin);return !u.username&&!u.password&&(u.protocol==='https:'||u.origin===location.origin)?u.href:''}catch{return ''}}
+function photoArray(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function catalogEntry(x,i){
+ const photos=[...new Set([...photoArray(x.fotos),x.foto].map(safePhoto).filter(Boolean))];
+ return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Number(x.preco)*1.14/12,photos,img:photos[0]||i%6,reserved:x.status==='Reservado'};
+}
 async function refresh(){
  try{
   const r=await fetch('/api/produtos',{cache:'no-store'}),v=await r.json()
   if(!r.ok||!v.sucesso||!Array.isArray(v.produtos))throw Error()
-  products=v.produtos.filter(x=>String(x.categoria).toLowerCase()==='iphone'&&Number(x.preco)>0).map((x,i)=>({id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Number(x.preco)*1.14/12,img:safePhoto(x.foto)||i%6,reserved:x.status==='Reservado'}))
+  products=v.produtos.filter(x=>String(x.categoria).toLowerCase()==='iphone'&&Number(x.preco)>0).map(catalogEntry)
   catalogError=''
  }catch{products=[];catalogError='Não foi possível carregar o estoque. Consulte a equipe.'}
  catalogLoading=false
@@ -52,8 +57,15 @@ async function refresh(){
 const art=(i,desc,alt=false)=>typeof i==='string'?'<img class="custom" src="'+esc(i)+'" alt="'+esc(desc)+'">':`<span class="device"><img decoding="async" alt="${esc(desc)}, imagem ilustrativa" src="${asset(alt?'catalog':'phones')}" style="left:-${i%3*100}%;top:-${i>=3?100:0}%"></span>`
 const stamp='Consulte disponibilidade e condições com a loja.'
 const catalogNote=()=>catalogLoading?'Carregando catálogo…':catalogError||'Nenhum aparelho disponível no momento.'
+function miniPhotos(p,interactive=false){
+ if(p.photos.length<2)return '';
+ return '<div class="galleryThumbs" aria-label="Fotos do aparelho">'+p.photos.map((url,i)=>{
+  const image='<img class="galleryImage" src="'+esc(url)+'" alt="Foto '+(i+1)+'" loading="lazy">';
+  return interactive?'<button type="button" data-photo="'+i+'" aria-label="Ver foto '+(i+1)+'" aria-pressed="'+(i===photoIndex)+'">'+image+'</button>':'<a href="#produto/'+p.id+'/'+i+'" aria-label="Ver foto '+(i+1)+' de '+p.name+'">'+image+'</a>';
+ }).join('')+'</div>';
+}
 function product(p){
- return `<a class="product" href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span></div><div class="description"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><strong>${money(p.pix)}</strong> no Pix ${p.reserved?"· Reservado":""}<small>ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</div></a>`
+ return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><strong>${money(p.pix)}</strong> no Pix ${p.reserved?"· Reservado":""}<small>ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a></div>`
 }
 const services=[['vender','sell','Vender meu iPhone','Faça uma avaliação gratuita'],['comprar','bag','Comprar um iPhone','Seminovos revisados em até 12x'],['assistencia','tool','Consertar meu iPhone','Assistência técnica na loja']]
 const questions=[
@@ -90,7 +102,7 @@ function shop(){return `<section class="wrap page"><div class="eyebrow">Seminovo
 <select aria-label="Preço máximo" data-filter="max">${options([['','Preço no Pix'],[2000,'Até R$ 2.000'],[3000,'Até R$ 3.000'],[3500,'Até R$ 3.500']],filter.max)}</select>
 <select aria-label="Ordenar" data-filter="sort">${options([['','Destaques'],['low','Menor preço'],['high','Maior preço'],['battery','Melhor bateria']],filter.sort)}</select></div>
 <div class="resultline"><span id="count" role="status"></span><label><input type="checkbox" id="health" ${filter.health?'checked':''}> Bateria ≥ 80%</label><button data-action="reset">Limpar filtros</button></div>
-<div id="compareBar"></div><div class="products" id="stock"></div><small class="note">${stamp} As imagens ilustram os modelos e podem variar em cor e acabamento.</small></section>`}
+<div id="compareBar"></div><div class="products" id="stock"></div><small class="note">${stamp} Quando não houver foto do estoque, a imagem será ilustrativa.</small></section>`}
 function listings(){
  const names=filter.q.trim().split(/\s+/).map(normalize).map(q=>q.replace(/(\d)pm$/,'$1promax').replace(/^pm$/,'promax').replace(/^ifone/,'iphone'))
  const list=products.filter(p=>names.every(q=>normalize(p.name+p.gb+'gb'+p.color).includes(q))&&(!filter.mem||p.gb==filter.mem)&&(!filter.max||p.pix<=filter.max)&&(!filter.health||p.battery>=80))
@@ -99,8 +111,21 @@ function listings(){
  $('#compareBar').innerHTML=compare.size?`<div class="compareBar"><button data-action="clearCompare">Limpar (${compare.size})</button>${compare.size===2?'<button class="btn" data-action="compare">Comparar agora</button>':'Escolha mais um aparelho'}</div>`:''
  $('#stock').innerHTML=list.map(p=>`<article>${product(p)}${compareButton(p)}</article>`).join('')||'<div class="empty"><h3>'+esc(catalogLoading||catalogError?catalogNote():'Nenhum aparelho encontrado.')+'</h3><button data-action="reset" class="inline">Ver todos os modelos</button></div>'
 }
+let photoIndex=0;
+function galleryImage(p){return art(p.photos[photoIndex]??p.img,p.name)}
+function galleryCaption(p){return p.photos.length?'Foto '+(photoIndex+1)+' de '+p.photos.length:'Imagem ilustrativa'}
+function gallery(p){
+ return `<div class="productGallery"><div class="bigphoto"><button id="galleryMain" data-action="zoom" aria-label="Ampliar foto">${galleryImage(p)}${icon('plus',25)}</button><small id="galleryCaption" aria-live="polite">${galleryCaption(p)}</small></div>${p.photos.length>1?`<div class="galleryNav"><button type="button" data-action="photoPrev" aria-label="Foto anterior">${icon('back',19)}</button><button type="button" data-action="photoNext" aria-label="Próxima foto">${icon('arrow',19)}</button></div>${miniPhotos(p,true)}`:''}</div>`
+}
+function selectPhoto(p,i){
+ if(!p?.photos.length)return;
+ photoIndex=(i%p.photos.length+p.photos.length)%p.photos.length;
+ $('#galleryMain').innerHTML=galleryImage(p)+icon('plus',25);
+ $('#galleryCaption').textContent=galleryCaption(p);
+ document.querySelectorAll('[data-photo]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.photo)===photoIndex));
+}
 function detail(p){
- return `<section class="wrap page"><a class="inline" href="#comprar">${icon('back')} Voltar à vitrine</a><div class="detail"><div class="bigphoto"><button data-action="zoom" aria-label="Ampliar aparelho">${art(p.img,p.name)}${icon('plus',25)}</button><small>Imagem ilustrativa</small></div>
+ return `<section class="wrap page"><a class="inline" href="#comprar">${icon('back')} Voltar à vitrine</a><div class="detail">${gallery(p)}
  <div><div class="eyebrow">Seminovo · Revisado</div><h1>${p.name}<span>.</span></h1><p>${p.gb} GB · ${p.color}</p>
  <dl><div><dt>Saúde da bateria</dt><dd>${p.battery?p.battery+"%":"Não informada"}</dd></div><div><dt>Garantia da loja</dt><dd>Consulte a cobertura</dd></div><div><dt>Retirada</dt><dd>Vila Andrade, SP</dd></div></dl>
  <div class="price">${money(p.pix)} <small>no Pix</small></div><p>ou 12x de ${money(p.monthly)} sem juros<br><small>${money(p.monthly*12)} no cartão</small></p>
@@ -207,6 +232,7 @@ function render(top=true){
  const parts=location.hash.slice(1).split('/')
  route=parts[0]||document.body.dataset.route||'inicio';productId=parts[1]||""
  const p=products.find(x=>x.id===productId)
+ photoIndex=p?.photos.length?Math.max(0,Math.min(p.photos.length-1,parseInt(parts[2],10)||0)):0;
  if(modal.open)modal.close()
  menu(false)
  document.title=(route==='produto'&&p?p.name:nav.find(a=>a[0]===route)?.[1]||'Início')+' | CellTech Panamby'
@@ -239,6 +265,7 @@ document.addEventListener('click',async e=>{
  if(el.hash&&el.hash===location.hash){render();return}
  if(el.classList.contains('skip')){e.preventDefault();main.focus();return}
  const {action,model,choice,step}=el.dataset
+ if(el.dataset.photo!==undefined){selectPhoto(products.find(x=>x.id===productId),Number(el.dataset.photo));return}
  const f=forms[route],fix=route==='assistencia',steps=fix?repair:sale
  if(el.dataset.compare!==undefined){
   const id=el.dataset.compare
@@ -273,7 +300,8 @@ document.addEventListener('click',async e=>{
  case 'close':modal.close();break
  case 'reset':Object.assign(filter,{q:'',mem:'',max:'',sort:'',health:false});render(false);break
  case 'privacy':openBox('Sua privacidade','<p>Os dados de contato informados são utilizados para responder à solicitação e prestar atendimento. Consulte a equipe para informações sobre seus dados.</p>');break
- case 'zoom':{const p=products.find(x=>x.id===productId);openBox(p.name,art(p.img,p.name)+'<small>Consulte as informações do aparelho</small>','zoom');break}
+ case 'photoPrev':case 'photoNext':selectPhoto(products.find(x=>x.id===productId),photoIndex+(action==='photoNext'?1:-1));break
+ case 'zoom':{const p=products.find(x=>x.id===productId);if(p)openBox(p.name,galleryImage(p)+'<small>'+galleryCaption(p)+'</small>','zoom');break}
  case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${p.gb} GB, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
  case 'back':if(f.review){f.review=false;f.step=steps.length-1;render();break}if(f.step){f.step--;render()}else location.hash='inicio';break
  case 'restart':forms[route]={a:[],step:0};render();break
@@ -298,6 +326,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')menu(false)
  if(e.key==='Enter'&&e.target.id==='modelQuery')$('#suggestions button')?.click()
 })
+document.addEventListener('error',e=>{if(e.target.matches?.('img.custom,img.galleryImage')){const label=document.createElement('span');label.className='photoUnavailable';label.textContent='Foto indisponível';e.target.replaceWith(label)}},true);
 window.addEventListener('hashchange',()=>render())
 render()
 refresh()
+
