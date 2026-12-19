@@ -119,6 +119,10 @@ test('public storefront renders the complete photo list with selectable thumbnai
   assert.match(card,new RegExp('id='+id));assert.match(d,new RegExp('id='+id));assert.ok(card.includes('#produto/E/'+i));
  }
  assert.match(card,/3 fotos/);
+ assert.match(card,/<span class="pixPrice"><strong>R\$[^<]*2\.100,00<\/strong><span class="pixLabel">no Pix<\/span>/);
+ assert.match(card,/class="installmentPrice"/);
+ assert.match(d,/class="price pixPrice"/);
+ assert.match(read('style.css'),/\.pixPrice\{[^}]*color:#087447/);
  assert.match(d,/Foto 1 de 3/);
  run('selectPhoto(p,2)');assert.match(get('#galleryMain').innerHTML,/id=three/);assert.equal(get('#galleryCaption').textContent,'Foto 3 de 3');
  run('selectPhoto(p,3)');assert.match(get('#galleryMain').innerHTML,/id=one/);

@@ -66,7 +66,7 @@ function miniPhotos(p,interactive=false){
  }).join('')+'</div>';
 }
 function product(p){
- return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><strong>${money(p.pix)}</strong> no Pix ${p.reserved?"· Reservado":""}<small>ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a></div>`
+ return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span>${p.reserved?'<small>Reservado</small>':""}<small class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a></div>`
 }
 const services=[['vender','sell','Vender meu iPhone','Faça uma avaliação gratuita'],['comprar','bag','Comprar um iPhone','Seminovos revisados em até 12x'],['assistencia','tool','Consertar meu iPhone','Assistência técnica na loja']]
 const questions=[
@@ -92,7 +92,7 @@ function compareButton(p){
 }
 function compareList(){
  const rows=[...compare].map(id=>products.find(x=>x.id===id))
- openBox('Compare os aparelhos',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${p.gb} GB · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><strong>${money(p.pix)}</strong><small>no Pix</small><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
+ openBox('Compare os aparelhos',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${p.gb} GB · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
 }
 const filter={q:'',mem:'',sort:'',max:'',health:false}
 const options=(labels,value)=>labels.map(([v,l])=>`<option value="${v}" ${v==value?'selected':''}>${l}</option>`).join('')
@@ -129,7 +129,7 @@ function detail(p){
  return `<section class="wrap page"><a class="inline" href="#comprar">${icon('back')} Voltar à vitrine</a><div class="detail">${gallery(p)}
  <div><div class="eyebrow">Seminovo · Revisado</div><h1>${p.name}<span>.</span></h1><p>${p.gb} GB · ${p.color}</p>
  <dl><div><dt>Saúde da bateria</dt><dd>${p.battery?p.battery+"%":"Não informada"}</dd></div><div><dt>Garantia da loja</dt><dd>Consulte a cobertura</dd></div><div><dt>Retirada</dt><dd>Vila Andrade, SP</dd></div></dl>
- <div class="price">${money(p.pix)} <small>no Pix</small></div><p>ou 12x de ${money(p.monthly)} sem juros<br><small>${money(p.monthly*12)} no cartão</small></p>
+ <div class="price pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></div><p class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros<br><small>${money(p.monthly*12)} no cartão</small></p>
  <button class="btn" data-action="buy" ${p.reserved?"disabled":""}>${icon('whatsapp')} Consultar disponibilidade</button><small class="note">${stamp}</small></div></div>
  <div class="sectionHead"><h2>Outros aparelhos<span>.</span></h2></div><div class="products">${products.filter(x=>x.name!==p.name).slice(0,3).map(product).join('')}</div></section>`
 }
