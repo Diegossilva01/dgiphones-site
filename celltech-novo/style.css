@@ -403,3 +403,19 @@ select{appearance:none;-webkit-appearance:none;background:#f6f7f8 url("data:imag
 .detail .installmentPrice{margin-top:8px}
 .duo .pixPrice strong{font-size:clamp(19px,2.3vw,25px)}
 @media(max-width:650px){.description .pixPrice strong,.picks .description .pixPrice strong{font-size:clamp(19px,5.2vw,25px)}.description .pixPrice .pixLabel{font-size:11px;padding:2px 5px}.description .installmentPrice{font-size:12px}}
+
+.viewInstallments{display:inline-flex;align-items:center;gap:5px;margin:8px 0 4px;color:#087447;font-size:13px;font-weight:650;text-align:left;min-height:32px;line-height:1.2}
+.viewInstallments:hover{text-decoration:underline;text-underline-offset:3px}
+.detail .viewInstallments{display:flex;margin:8px 0 0}
+dialog.installmentDialog{max-width:min(470px,94vw);padding:26px}
+.installmentDialog h2{font-size:25px;line-height:1.15;margin-bottom:16px}
+.installmentSummary{padding:14px 16px;border-radius:14px;background:#f5f8f6;margin-bottom:14px}
+.installmentSummary .pixPrice strong{font-size:26px}
+.installmentList{border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.installmentRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.installmentRow:last-child{border-bottom:0}
+.installmentRow strong{font-variant-numeric:tabular-nums}
+.installmentRow small{font-size:11px}
+.installmentRow.featured{background:#e9f7ef;color:#087447}
+.installmentNote{font-size:12px;margin-top:10px}
+@media(max-width:650px){.viewInstallments{font-size:12px;gap:4px}.viewInstallments svg{width:14px}dialog.installmentDialog{padding:20px}.installmentDialog h2{font-size:23px}}

@@ -230,3 +230,17 @@ test('comissões aprovadas, negadas e pendentes têm cores distintas',async()=>{
  assert.match(sandbox.rendered,/<span class="tag negative">Negada<\/span>/);
  assert.match(sandbox.rendered,/<span class="tag amber">Pendente<\/span>/);
 });
+
+test('parcelamento mostra 12 opções, mantém o preço de cartão e reconcilia centavos',()=>{
+ const sandbox={document:{querySelector:()=>({}),querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{origin:'https://www.celltechpanamby.com.br',hostname:'www.celltechpanamby.com.br'},URL,Intl};
+ vm.createContext(sandbox);vm.runInContext(read('app.js').replace(/\nrender\(\)\nrefresh\(\)\s*$/,''),sandbox);
+ const run=x=>vm.runInContext(x,sandbox);
+ run("globalThis.p=catalogEntry({id:'A',modelo:'iPhone 16',armazenamento:'128GB',preco:3300,status:'Publicado'},0)");
+ assert.equal(run('p.monthly'),313.5);
+ assert.match(run('product(p)'),/<button[^>]*data-action="installments"[^>]*>/);
+ assert.match(run('detail(p)'),/<button[^>]*data-action="installments"[^>]*>/);
+ assert.equal(run('installmentsHTML(p)').match(/class="installmentRow [^"]*"/g).length,12);
+ assert.match(run('installmentsHTML(p)'),/313,50/);
+ assert.equal(run('installmentPlan(p,1).total'),376200);
+ assert.ok(run("Array.from({length:12},(_,i)=>installmentPlan({pix:3299.99},i+1)).every(({n,part,last,total})=>part*(n-1)+last===total)"));
+});

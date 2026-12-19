@@ -41,7 +41,17 @@ const safePhoto=x=>{if(typeof x!=='string'||!x.trim())return '';try{const u=new 
 function photoArray(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
 function catalogEntry(x,i){
  const photos=[...new Set([...photoArray(x.fotos),x.foto].map(safePhoto).filter(Boolean))];
- return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Number(x.preco)*1.14/12,photos,img:photos[0]??(/iphone/i.test(String(x.modelo))?i%6:null),reserved:x.status==='Reservado'};
+ return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Math.round(Math.round(Number(x.preco)*114)/12)/100,photos,img:photos[0]??(/iphone/i.test(String(x.modelo))?i%6:null),reserved:x.status==='Reservado'};
+}
+// Preserva a regra de preço no cartão que já existia no catálogo.
+function installmentPlan(p,n){
+ const total=Math.round(p.pix*114),part=Math.round(total/n);
+ return {n,total,part,last:total-part*(n-1)};
+}
+const installmentButton=p=>`<button type="button" class="viewInstallments" data-action="installments" data-product="${esc(p.id)}">${icon('card',16)} Ver parcelas ${icon('next',14)}</button>`;
+function installmentsHTML(p){
+ const plans=Array.from({length:12},(_,i)=>installmentPlan(p,i+1)),total=plans[0].total;
+ return `<div class="installmentSummary"><b>${p.name} · ${p.gb} GB</b><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span><small>${money(total/100)} no cartão</small></div><div class="installmentList" aria-label="Opções de parcelamento no cartão">${plans.map(({n,part,last})=>`<div class="installmentRow ${n===12?'featured':''}"><div><b>${n}x</b>${last!==part?`<small>Última: ${money(last/100)}</small>`:''}</div><strong>${money(part/100)}</strong></div>`).join('')}</div><small class="installmentNote">O total no cartão é o mesmo nas 12 opções. Eventuais diferenças de centavos são ajustadas na última parcela.</small>`;
 }
 const visibleCatalog=items=>items.filter(x=>['Publicado','Reservado'].includes(x.status)&&Number(x.preco)>0).map(catalogEntry);
 async function refresh(){
@@ -66,7 +76,7 @@ function miniPhotos(p,interactive=false){
  }).join('')+'</div>';
 }
 function product(p){
- return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span>${p.reserved?'<small>Reservado</small>':""}<small class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a></div>`
+ return `<div class="product"><a href="#produto/${p.id}"><div class="photo">${art(p.img,p.name)}<span class="health">${icon("battery",16)} ${p.battery?p.battery+"%":"Não informada"}</span>${p.photos.length>1?'<span class="photoCount">'+icon('camera',14)+' '+p.photos.length+' fotos</span>':''}</div></a>${miniPhotos(p)}<a class="description" href="#produto/${p.id}"><span class="minor">${p.gb} GB · ${p.color}</span><h3>${p.name}</h3><span class="pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></span>${p.reserved?'<small>Reservado</small>':""}<small class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros</small>${icon('out')}</a>${installmentButton(p)}</div>`
 }
 const services=[['vender','sell','Vender meu iPhone','Faça uma avaliação gratuita'],['comprar','bag','Comprar um iPhone','Seminovos revisados em até 12x'],['assistencia','tool','Consertar meu iPhone','Assistência técnica na loja']]
 const questions=[
@@ -129,7 +139,7 @@ function detail(p){
  return `<section class="wrap page"><a class="inline" href="#comprar">${icon('back')} Voltar à vitrine</a><div class="detail">${gallery(p)}
  <div><div class="eyebrow">Seminovo · Revisado</div><h1>${p.name}<span>.</span></h1><p>${p.gb} GB · ${p.color}</p>
  <dl><div><dt>Saúde da bateria</dt><dd>${p.battery?p.battery+"%":"Não informada"}</dd></div><div><dt>Garantia da loja</dt><dd>Consulte a cobertura</dd></div><div><dt>Retirada</dt><dd>Vila Andrade, SP</dd></div></dl>
- <div class="price pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></div><p class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros<br><small>${money(p.monthly*12)} no cartão</small></p>
+ <div class="price pixPrice"><strong>${money(p.pix)}</strong><span class="pixLabel">no Pix</span></div><p class="installmentPrice">ou 12x de ${money(p.monthly)} sem juros<br><small>${money(installmentPlan(p,12).total/100)} no cartão</small></p>${installmentButton(p)}
  <button class="btn" data-action="buy" ${p.reserved?"disabled":""}>${icon('whatsapp')} Consultar disponibilidade</button><small class="note">${stamp}</small></div></div>
  <div class="sectionHead"><h2>Outros aparelhos<span>.</span></h2></div><div class="products">${products.filter(x=>x.name!==p.name).slice(0,3).map(product).join('')}</div></section>`
 }
@@ -329,6 +339,7 @@ document.addEventListener('click',async e=>{
  case 'close':modal.close();break
  case 'reset':Object.assign(filter,{q:'',mem:'',max:'',sort:'',health:false});render(false);break
  case 'privacy':openBox('Sua privacidade','<p>Os dados de contato informados são utilizados para responder à solicitação e prestar atendimento. Consulte a equipe para informações sobre seus dados.</p>');break
+ case 'installments':{e.preventDefault();const p=products.find(x=>x.id===el.dataset.product);if(p)openBox('Opções de parcelamento',installmentsHTML(p),'installmentDialog');break}
  case 'photoPrev':case 'photoNext':selectPhoto(products.find(x=>x.id===productId),photoIndex+(action==='photoNext'?1:-1));break
  case 'zoom':{const p=products.find(x=>x.id===productId);if(p)openBox(p.name,galleryImage(p)+'<small>'+galleryCaption(p)+'</small>','zoom');break}
  case 'buy':{const p=products.find(x=>x.id===productId);message(`Olá, CellTech Panamby! O ${p.name} de ${p.gb} GB, ${p.color}, anunciado por ${money(p.pix)} no Pix ainda está disponível? Gostaria de confirmar a garantia.`);break}
