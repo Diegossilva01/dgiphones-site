@@ -1,7 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s),modal=$('dialog'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0)
-const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
 const date=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x.split('-').reverse().join('/'):String(x||'—')
 const norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const value=x=>{let s=String(x??'').replace(/R\$|\s/g,'');return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)||0}
@@ -13,20 +13,20 @@ const btn=(text,act,cls='')=>'<button data-act="'+esc(act)+'" class="'+cls+'">'+
 const panel=(title,body,act='')=>'<section><div class="line"><h2>'+esc(title)+'</h2>'+act+'</div>'+body+'</section>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+esc(heads.split('|')[i])+'">'+x+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="20">Nenhum registro encontrado.</td></tr>')+'</tbody></table></div>'
 const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
-const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações'}
+const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações',catalog:'Catálogo de revenda'}
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
-const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id)),thumb=p=>'<span class="thumb">'+icon(2)+'</span>'
-const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor'
-const modules={purchase:'compra',stock:'site',sales:'historico',history:'historico',crm:'atendimentos',os:'os-notas',commission:'comissao',payroll:'pagamentos',hours:'chegadas',staff:'usuarios',reseller:'cadastro-revendedor',config:'usuarios'};
-const legacy=()=>modules[page]?'<a class="primary" href="#'+page+'/gerenciar">Gerenciar '+esc(pages[page].toLowerCase())+'</a>':'<a class="primary" href="/gestao.html">Gestão completa</a>';
-const moduleFrame=k=>'<iframe class="moduleFrame" title="'+esc(pages[k])+'" src="/gestao.html?integrado=1&modulo='+encodeURIComponent(modules[k])+'"></iframe>';
-let manage=false
+const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id));
+function safePhotoURL(x){if(typeof x!=='string'||!x.trim())return '';try{if(x.startsWith('/api/foto?'))return x;const u=new URL(x,location.origin);return u.protocol==='https:'||u.origin===location.origin?u.href:''}catch{return ''}}
+function stockPhoto(r){let photos=[];try{photos=Array.isArray(r['Fotos URLs'])?r['Fotos URLs']:JSON.parse(r['Fotos URLs']||'[]')}catch{}return [...(Array.isArray(photos)?photos:[]),r['Foto URL'],r['Foto ID']?'/api/foto?id='+encodeURIComponent(r['Foto ID']):''].map(safePhotoURL).find(Boolean)||''}
+const thumb=p=>'<span class="thumb realThumb">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="'+esc(p.name||'Aparelho')+'" loading="lazy">':'')+'<span class="photoFallback" '+(p.photo?'hidden':'')+'>▣</span></span>';
+document.addEventListener('error',e=>{if(e.target.matches?.('.realThumb img')){e.target.hidden=true;const f=e.target.parentElement.querySelector('.photoFallback');if(f)f.hidden=false}},true);
+const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor';
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
 }
-const stockRecord=r=>({id:String(r['ID Estoque']),name:r.Modelo||'Aparelho',gb:r.Armazenamento||'',color:r.Cor||'',imei:r.IMEI||'',imei2:r['IMEI 2']||'',pix:value(r['Preço site']),cost:value(r['Valor de custo']),state:r.Status,raw:r})
+const stockRecord=r=>({id:String(r['ID Estoque']),name:r.Modelo||'Aparelho',gb:r.Armazenamento||'',color:r.Cor||'',imei:r.IMEI||'',imei2:r['IMEI 2']||'',pix:value(r['Preço site']),cost:value(r['Valor de custo']),state:r.Status,photo:stockPhoto(r),raw:r})
 const productRecord=r=>({id:String(r['ID Produto']),name:r.Descricao,sku:r.SKU||'',qty:Number(r.Quantidade),pix:value(r['Preço de venda']),cost:value(r['Valor de custo']),state:r.Status,raw:r})
 async function loadStock(){const x=await api('listarEstoque');db.stock=x.estoque.map(stockRecord);db.goods=pdv?(await api('listarProdutosPDV')).produtos.map(productRecord):[]}
 function openDialog(title,content){modal.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+btn('Fechar','close')+'</div>'+content;if(!modal.open)modal.showModal();modal.scrollTop=0}
@@ -34,35 +34,36 @@ let timeout
 function notify(t){$('#toast').textContent=t;clearTimeout(timeout);timeout=setTimeout(()=>$('#toast').textContent='',6000)}
 function loginScreen(message=''){
  $('aside').innerHTML='';document.body.classList.add('loginMode')
- $('main').innerHTML='<div class="loginCard"><div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><h1>Acessar painel</h1><p>Entre com o usuário que já utiliza no sistema.</p><form id="login"><label>Usuário<input name="usuario" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p id="loginStatus" role="alert">'+esc(message)+'</p><button class="primary">Entrar</button></form><a href="/">Voltar ao site</a> · <a href="/gestao.html">Gestão completa</a></div>'
+ $('main').innerHTML='<div class="loginCard"><div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><h1>Acessar painel</h1><p>Entre com o usuário que já utiliza no sistema.</p><form id="login"><label>Usuário<input name="usuario" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p id="loginStatus" role="alert">'+esc(message)+'</p><button class="primary">Entrar</button></form><a href="/">Voltar ao site</a></div>'
  $('#login').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{const v=await api('login',Object.fromEntries(new FormData(e.target)));e.target.reset();await begin(v.funcionario)}catch(e){$('#loginStatus').textContent=e.message;b.disabled=false}}
 }
-async function begin(u){user=u;if(isReseller()){location.href='/gestao.html?modulo=revendedor';return}document.body.classList.remove('loginMode');let status=await api('statusPDV');pdv=status.habilitado;await navigate()}
+async function begin(u){user=u;document.body.classList.remove('loginMode');if(isReseller())pdv=false;else{let status=await api('statusPDV');pdv=status.habilitado;}await navigate()}
 function shell(body,extra=''){
- const visible=Object.keys(pages).filter(k=>isAdmin()||!['home','staff','hours','config'].includes(k))
- $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/gestao.html">↗ <span>Gestão completa</span></a><a href="/">↗ <span>Abrir site</span></a>'
- $('main').innerHTML='<header><div>'+btn('☰','menu')+'<span>CellTech / <b>'+esc(pages[page])+'</b></span></div><div><small>'+esc(user.nome)+' · '+esc(user.perfil)+'</small>'+btn('☾','theme')+btn('Sair','logout')+'</div></header><div class="content"><div class="line title"><h1>'+esc(pages[page])+'</h1><div class="tools">'+extra+'</div></div>'+(!pdv?'<p class="notice">Caixa em homologação. Operações de venda pelo painel atual permanecem disponíveis.</p>':'')+body+'<footer>CellTech Panamby · Dados da API original</footer></div>'
+ const visible=isReseller()?['catalog']:Object.keys(pages).filter(k=>k!=='catalog'&&(isAdmin()||!['home','staff'].includes(k)))
+ $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/">↗ <span>Abrir site</span></a>'
+ $('main').innerHTML='<header><div>'+btn('☰','menu')+'<span>CellTech / <b>'+esc(pages[page])+'</b></span></div><div><small>'+esc(user.nome)+' · '+esc(user.perfil)+'</small>'+btn('☾','theme')+btn('Sair','logout')+'</div></header><div class="content"><div class="line title"><h1>'+esc(pages[page])+'</h1><div class="tools">'+extra+'</div></div>'+(!pdv&&!isReseller()?'<p class="notice">Caixa temporariamente indisponível.</p>':'')+body+'<footer>CellTech Panamby · Dados da API original</footer></div>'
 }
-function errorView(err){shell(panel('Não foi possível carregar', '<p role="alert">'+esc(err.message)+'</p>'+btn('Tentar novamente','refresh')+' '+legacy()))}
-async function navigate(){if(!user)return;const [requested,mode]=(location.hash.slice(1)|| (isAdmin()?'home':'pos')).split('/');manage=mode==='gerenciar';page=Object.hasOwn(pages,requested)?requested:'pos';if(!isAdmin()&&['home','staff','hours','config'].includes(page))page='pos';query='';await render()}
+function errorView(err){if(/sessão expirada|faça login/i.test(err.message)){user=null;loginScreen(err.message);return}shell(panel('Não foi possível carregar','<p role="alert">'+esc(err.message)+'</p>'+btn('Tentar novamente','refresh')))}
+async function navigate(){if(!user)return;const requested=location.hash.slice(1).split('/')[0]||(isAdmin()?'home':'pos');page=isReseller()?'catalog':Object.hasOwn(pages,requested)&&requested!=='catalog'?requested:'pos';if(!isAdmin()&&['home','staff'].includes(page))page='pos';query='';await render()}
 let generation=0
 async function render(){
  const gen=++generation,view=page
  shell('<p role="status">Carregando dados do sistema…</p>')
  try{
- if(modules[view]&&(manage||['purchase','commission','payroll','hours','staff','reseller','config'].includes(view))){shell(moduleFrame(view),['stock','sales','history','crm','os'].includes(view)?'<a class="primary" href="#'+view+'">Ver registros e recibos</a>':'');return}
+ if(await renderNative(view,gen))return;
+ if(gen!==generation)return;
  if(view==='home'){
    const v=await api('dashboard');if(gen!==generation)return;currentDashboard=v.resumo
    const r=v.resumo;const max=Math.max(1,...v.grafico.map(x=>x.faturamento))
    shell(cards([['Faturamento hoje',money(r.faturamentoHoje)],['Faturamento do mês',money(r.faturamentoMes)],['Lucro no mês',money(r.lucroMes)],['Estoque disponível',r.aparelhosDisponiveis,money(r.valorEstoque)]])+panel('Faturamento dos últimos 30 dias','<div class="chartBars">'+v.grafico.map(x=>'<div title="'+esc(x.data+' · '+money(x.faturamento))+'"><i style="height:'+Math.max(0,100*x.faturamento/max)+'%"></i><small>'+esc(x.data)+'</small></div>').join('')+'</div>')+cards([['Vendas no mês',r.quantidadeVendasMes],['Ticket médio',money(r.ticketMedioMes)],['Compras no mês',r.comprasMes,money(r.valorComprasMes)]]),'<a href="#pos" class="primary">Abrir caixa</a>')
  }else if(view==='pos'||view==='stock'||view==='goods'){
    await loadStock();if(gen!==generation)return
-   if(view==='pos'){if(!pdv){shell(panel('Caixa em validação','<p>O novo Caixa será liberado após os testes de integração e a validação do banco.</p>'+legacy()));return}
-     const pending=sessionStorage.getItem('ctPendingPDV');if(pending){const v=await api('listarVendasPDV',{pesquisa:'PDV-'+pending});if(gen!==generation)return;const match=v.vendas.find(r=>r['ID Caixa']==='PDV-'+pending);if(match){sessionStorage.removeItem('ctPendingPDV');shell(posView());refreshPOS();showTicket(pdvReceipt(match));return}if(!pendingSale){shell(panel('Conferência de venda','<p>Uma solicitação anterior ficou sem confirmação. Consulte o histórico antes de iniciar outra venda. Identificador: '+esc(pending)+'</p>'+btn('Consultar novamente','refresh')+' '+legacy()));return}}
+   if(view==='pos'){if(!pdv){shell(panel('Caixa em validação','<p>As operações de Caixa estão temporariamente indisponíveis.</p>'));return}
+     const pending=sessionStorage.getItem('ctPendingPDV');if(pending){const v=await api('listarVendasPDV',{pesquisa:'PDV-'+pending});if(gen!==generation)return;const match=v.vendas.find(r=>r['ID Caixa']==='PDV-'+pending);if(match){sessionStorage.removeItem('ctPendingPDV');shell(posView());refreshPOS();showTicket(pdvReceipt(match));return}if(!pendingSale){shell(panel('Conferência de venda','<p>Uma solicitação anterior ficou sem confirmação. Consulte o histórico antes de iniciar outra venda. Identificador: '+esc(pending)+'</p>'+btn('Consultar novamente','refresh')));return}}
      shell(posView());refreshPOS()
    }else{
      activeData=view==='stock'?db.stock:db.goods
-     shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar"></div><div id="results"></div>',view==='stock'?legacy():pdv&&isAdmin()?btn('Novo produto','newProduct','primary'):'');drawResults()
+     shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar"></div><div id="results"></div>',view==='stock'?'<a class="primary" href="#purchase">Nova compra</a>':pdv&&isAdmin()?btn('Novo produto','newProduct','primary'):'');drawResults()
    }
  }else if(view==='sales'||view==='history'||view==='crm'||view==='os'){
    let nextData=[]
@@ -70,19 +71,19 @@ async function render(){
    if(view==='history')nextData=(await api('listarCompras')).compras.map(r=>({kind:'purchase',raw:r}))
    if(view==='os')nextData=(await api('listarOS')).ordens.map(r=>({kind:'os',raw:r}))
    if(view==='crm')nextData=(await api('listarLeadsSite')).leads.map(r=>({kind:'crm',raw:r}))
-   if(gen!==generation)return;activeData=nextData;shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar registros"></div><div id="results"></div>',legacy());drawResults()
- }else shell(panel(pages[view],'<p>Este módulo continua operando na gestão completa, com as regras e permissões originais.</p>'+legacy()))
+   if(gen!==generation)return;activeData=nextData;shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar registros"></div><div id="results"></div>',view==='os'?nbtn('Nova OS','newOS',0,'primary'):view==='history'?'<a class="primary" href="#purchase">Nova compra</a>':view==='sales'?'<a class="primary" href="#pos">Abrir caixa</a>':'');drawResults()
+ }else shell(panel(pages[view],'<p>Nenhum registro disponível.</p>'))
  }catch(e){if(gen===generation)errorView(e)}
 }
 function drawResults(){
  const search=norm(query),include=x=>norm(JSON.stringify(x)).includes(search)
  let rows=[]
- if(page==='stock'){$('#results').innerHTML=table('Modelo|Capacidade|IMEI|Status|Valor de venda',activeData.filter(include).map(x=>[esc(x.name),esc(x.gb),esc(x.imei),tag(x.state),x.pix?money(x.pix):'—']));return}
+ if(page==='stock'){$('#results').innerHTML=table('Foto|Modelo|Capacidade|IMEI|Status|Valor de venda|Ação',activeData.filter(include).map(x=>[thumb(x),esc(x.name),esc(x.gb),esc(x.imei),tag(x.state),x.pix?money(x.pix):'—',norm(x.state)==='vendido'?'—':nbtn('Editar','stock',db.stock.indexOf(x))]));return}
  if(page==='goods'){$('#results').innerHTML=pdv?table('Produto|SKU|Quantidade|Status|Preço|Ação',activeData.filter(include).map(x=>[esc(x.name),esc(x.sku),esc(x.qty),tag(x.state),money(x.pix),isAdmin()?btn('Editar','product:'+x.id):'—'])):'<p>Estoque de produtos em homologação.</p>';return}
  rows=activeData.map((x,i)=>({...x,i})).filter(include)
  if(page==='crm'){$('#results').innerHTML=table('Tipo|Cliente|Contato|Modelo|Situação|Ação',rows.map(({raw:r,i})=>[esc(r.tipo),esc(r.nome||'—'),esc(r.whatsapp),esc(r.modelo),tag(r.status),btn('Atender','lead:'+i)]));return}
- if(page==='os'){$('#results').innerHTML=table('Nº OS|Cliente|Aparelho|Status|Valor|Documento',rows.map(({raw:r,i})=>[esc(r['ID OS']),esc(r['Nome do cliente']),esc(r['Aparelho / produto']),tag(r.Status),money(value(r.Valor)),btn('Ver OS','receipt:'+i)]));return}
- $('#results').innerHTML=table('Data|Cliente / vendedor|Item|Valor|Recibo',rows.map(({raw:r,kind,i})=>[esc(date(r['Data da venda']||r['Data da compra'])),esc(r['Nome do cliente']||r['Nome do vendedor']),esc(r.Modelo||r['Acessório vendido']),money(value(r['Valor da venda']??r['Valor da compra']??r['Valor total'])),btn('Recibo','receipt:'+i)+(kind==='pdv'?(raw['Status Venda']==='Estornada'?' '+tag('Estornada'):isAdmin()&&pdv?' '+btn('Estornar','cancelSale:'+i):''):'')]))
+ if(page==='os'){$('#results').innerHTML=table('Nº OS|Cliente|Aparelho|Status|Valor|Documento',rows.map(({raw:r,i})=>[esc(r['ID OS']),esc(r['Nome do cliente']),esc(r['Aparelho / produto']),tag(r.Status),money(value(r.Valor)),btn('Ver OS','receipt:'+i)+' '+nbtn('Situação','osStatus',i)+' '+nbtn('Custo','osCost',i)]));return}
+ $('#results').innerHTML=table('Data|Cliente / vendedor|Item|Valor|Recibo',rows.map(({raw:r,kind,i})=>[esc(date(r['Data da venda']||r['Data da compra'])),esc(r['Nome do cliente']||r['Nome do vendedor']),esc(r.Modelo||r['Acessório vendido']),money(value(r['Valor da venda']??r['Valor da compra']??r['Valor total'])),btn('Recibo','receipt:'+i)+(kind==='pdv'?(raw['Status Venda']==='Estornada'?' '+tag('Estornada'):isAdmin()&&pdv?' '+btn('Estornar','cancelSale:'+i):''):['purchase','sale'].includes(kind)&&own(raw)?' '+nbtn('Editar',kind==='purchase'?'editPurchase':'editSale',i)+(isAdmin()?' '+nbtn('Excluir','deleteRecord',i):''):'')]))
 }
 function productForm(id){
  let p=find('goods',id),r=p?.raw||{},f=[['name','Descrição','text'],['sku','SKU','?'],['qty','Quantidade','n'],['cost','Custo unitário','n'],['price','Preço unitário','n'],['status','Status',['Ativo','Inativo']],['password','Confirme sua senha','password']]

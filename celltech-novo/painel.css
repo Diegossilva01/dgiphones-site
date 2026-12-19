@@ -164,3 +164,5 @@ button:disabled{opacity:.55;cursor:default}
 
 .moduleFrame{display:block;width:100%;height:calc(100vh - 150px);min-height:520px;border:0;background:transparent;border-radius:16px;}
 @media(max-width:720px){.moduleFrame{height:calc(100dvh - 136px);min-height:560px;border-radius:10px;}}
+
+.realThumb{display:grid;place-items:center;position:relative;background:var(--soft)!important;overflow:hidden;border:1px solid var(--border);color:var(--sub)}.realThumb img{position:static;width:100%;height:100%;object-fit:contain;object-position:center}.realThumb img[hidden],.realThumb .photoFallback[hidden]{display:none!important}.monthFilter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.monthFilter input{max-width:220px}.content table td button{margin:2px}.content table td{vertical-align:middle}.photoFallback{font-size:18px}

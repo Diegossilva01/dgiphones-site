@@ -6,9 +6,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','celltech-novo',f),'utf8');
 function panelContext(){
- const sandbox={document:{querySelector:()=>({addEventListener(){}}),addEventListener(){}},window:{addEventListener(){}},TextEncoder,console,Intl};
+ const sandbox={document:{querySelector:()=>({addEventListener(){}}),addEventListener(){}},window:{addEventListener(){}},TextEncoder,console,Intl,location:{origin:'https://www.celltechpanamby.com.br'}};
  vm.createContext(sandbox);
  vm.runInContext(read('caixa.js'),sandbox);
+ vm.runInContext(read('modulos.js'),sandbox);
  vm.runInContext(read('painel.js').replace(/;\(async\(\)=>\{try\{const v=await api\('verificarToken'\).*$/m,''),sandbox);
  return {run:code=>vm.runInContext(code,sandbox),sandbox};
 }
@@ -63,4 +64,17 @@ test('existing accessory receipt history returns only own records for employees'
 test('PDV production route enabled unless explicitly disabled, not on preview',async()=>{
  const action=require('../api/interna')._internals.action,u={id:'A',perfil:'Administrador'},old=process.env.CELLTECH_PDV_ENABLED,env=process.env.VERCEL_ENV;
  try{delete process.env.CELLTECH_PDV_ENABLED;process.env.VERCEL_ENV='preview';assert.equal((await action('statusPDV',{},u,'preview.vercel.app')).habilitado,false);assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,true);process.env.CELLTECH_PDV_ENABLED='0';assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,false);}finally{if(old===undefined)delete process.env.CELLTECH_PDV_ENABLED;else process.env.CELLTECH_PDV_ENABLED=old;if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;}
+});
+
+test('Caixa displays the actual stock photo, including fallback IDs, not a sprite',()=>{
+ const {run}=panelContext();
+ assert.match(run("thumb(stockRecord({'ID Estoque':'E','Foto ID':'photo-123',Modelo:'iPhone'}))"),/src="\/api\/foto\?id=photo-123"/);
+ assert.match(run("thumb(stockRecord({'Fotos URLs':'[\"/api/foto?id=first\"]','Foto URL':'/api/foto?id=second'}))"),/id=first/);
+ assert.doesNotMatch(run("thumb(stockRecord({'Foto URL':'javascript:alert(1)'}))"),/javascript:/);
+});
+test('payments render directly from existing authenticated API, no embedded login',async()=>{
+ const {run,sandbox}=panelContext();
+ sandbox.pay={itens:[{id:'A',nome:'Pessoa exemplo',totalPagar:1200,salarioCalculado:1000,comissaoCalculada:200}],resumo:{salariosLiquidos:1000,comissoes:200,valeRefeicao:0,totalPagar:1200},dataPagamentoBR:'05/01/2027'};
+ await run("user={perfil:'Administrador'};shell=(html)=>{globalThis.rendered=html};api=async a=>a==='listarFinanceiroEquipe'?pay:{vales:[]};renderNative('payroll',generation)");
+ assert.match(sandbox.rendered,/Pessoa exemplo/);assert.match(sandbox.rendered,/1\.200,00/);assert.doesNotMatch(sandbox.rendered,/iframe|gestao.html/);
 });
