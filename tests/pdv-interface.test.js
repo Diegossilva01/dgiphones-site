@@ -125,3 +125,14 @@ test('public storefront renders the complete photo list with selectable thumbnai
  assert.doesNotMatch(d,/javascript:/);
  assert.match(run("detail(catalogEntry({id:'N',modelo:'iPhone 13',preco:1000},0))"),/Imagem ilustrativa/);
 });
+
+test('public storefront includes all published categories, but respects hidden stock',()=>{
+ const sandbox={document:{querySelector:()=>({}),querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},location:{origin:'https://www.celltechpanamby.com.br',hostname:'www.celltechpanamby.com.br'},URL,Intl};
+ vm.createContext(sandbox);vm.runInContext(read('app.js').replace(/\nrender\(\)\nrefresh\(\)\s*$/,''),sandbox);
+ const run=x=>vm.runInContext(x,sandbox);
+ const list=run("visibleCatalog([...Array.from({length:6},(_,i)=>({id:i,modelo:'iPhone',categoria:'iPhone',preco:2000,status:'Publicado'})),{id:'R',modelo:'Redmi Note 13',categoria:'Acessório',preco:1200,status:'Publicado'},...Array.from({length:4},(_,i)=>({id:'H'+i,modelo:'Oculto',preco:1000,status:'Oculto'}))])");
+ assert.equal(list.length,7);
+ assert.equal(list[6].name,'Redmi Note 13');
+ assert.equal(list[6].img,null);
+ assert.match(run("detail(catalogEntry({id:'R',modelo:'Redmi',preco:1000},0))"),/Sem foto cadastrada/);
+});

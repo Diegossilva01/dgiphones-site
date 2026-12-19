@@ -41,20 +41,21 @@ const safePhoto=x=>{if(typeof x!=='string'||!x.trim())return '';try{const u=new 
 function photoArray(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
 function catalogEntry(x,i){
  const photos=[...new Set([...photoArray(x.fotos),x.foto].map(safePhoto).filter(Boolean))];
- return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Number(x.preco)*1.14/12,photos,img:photos[0]||i%6,reserved:x.status==='Reservado'};
+ return {id:encodeURIComponent(String(x.id)),stockId:x.id,name:esc(x.modelo),gb:parseInt(x.armazenamento)||0,color:esc(x.cor),battery:parseInt(x.bateria)||0,pix:Number(x.preco),monthly:Number(x.preco)*1.14/12,photos,img:photos[0]??(/iphone/i.test(String(x.modelo))?i%6:null),reserved:x.status==='Reservado'};
 }
+const visibleCatalog=items=>items.filter(x=>['Publicado','Reservado'].includes(x.status)&&Number(x.preco)>0).map(catalogEntry);
 async function refresh(){
  try{
   const r=await fetch('/api/produtos',{cache:'no-store'}),v=await r.json()
   if(!r.ok||!v.sucesso||!Array.isArray(v.produtos))throw Error()
-  products=v.produtos.filter(x=>String(x.categoria).toLowerCase()==='iphone'&&Number(x.preco)>0).map(catalogEntry)
+  products=visibleCatalog(v.produtos)
   catalogError=''
  }catch{products=[];catalogError='Não foi possível carregar o estoque. Consulte a equipe.'}
  catalogLoading=false
  compare.clear()
  if(['inicio','comprar','produto'].includes(route))render(false)
 }
-const art=(i,desc,alt=false)=>typeof i==='string'?'<img class="custom" src="'+esc(i)+'" alt="'+esc(desc)+'">':`<span class="device"><img decoding="async" alt="${esc(desc)}, imagem ilustrativa" src="${asset(alt?'catalog':'phones')}" style="left:-${i%3*100}%;top:-${i>=3?100:0}%"></span>`
+const art=(i,desc,alt=false)=>i===null?'<span class="photoUnavailable">Sem foto cadastrada</span>':typeof i==='string'?'<img class="custom" src="'+esc(i)+'" alt="'+esc(desc)+'">':`<span class="device"><img decoding="async" alt="${esc(desc)}, imagem ilustrativa" src="${asset(alt?'catalog':'phones')}" style="left:-${i%3*100}%;top:-${i>=3?100:0}%"></span>`
 const stamp='Consulte disponibilidade e condições com a loja.'
 const catalogNote=()=>catalogLoading?'Carregando catálogo…':catalogError||'Nenhum aparelho disponível no momento.'
 function miniPhotos(p,interactive=false){
@@ -81,7 +82,7 @@ function locationBlock(){return `<section class="wrap location" id="loja"><div c
 function home(){return `<section class="showcase"><div class="intro"><a class="eyebrow" href="#loja">${icon('pin',17)} Panamby, São Paulo</a><h1>Tudo para<br>seu iPhone<span>.</span></h1>
 <div class="paths">${[services[1],services[0],services[2]].map(([path,i,title,desc])=>`<a href="#${path}">${icon(i,22)}<div>${title}<small>${desc}</small></div>${icon('arrow',21)}</a>`).join('')}</div></div>
 <div class="macro" aria-hidden="true"><img decoding="sync" class="sellShot" src="${asset('venda')}" alt=""><img decoding="sync" class="fixShot" src="${asset('store')}" alt=""><img decoding="sync" src="${asset('titanio')}" alt="Detalhes das lentes de um iPhone em titânio"></div></section>
-<section class="wrap picks"><div class="sectionHead"><h2>iPhones em destaque<span>.</span></h2>${btn('comprar','Ver todos','inline')}</div><div class="products">${products.slice(0,3).map(product).join('')||'<p>'+catalogNote()+'</p>'}</div><small class="note">${stamp}</small></section>
+<section class="wrap picks"><div class="sectionHead"><h2>Aparelhos em destaque<span>.</span></h2>${btn('comprar','Ver todos','inline')}</div><div class="products">${products.slice(0,3).map(product).join('')||'<p>'+catalogNote()+'</p>'}</div><small class="note">${stamp}</small></section>
 <section class="benefits"><div class="wrap">${[['shield','Seminovos revisados','Aparelhos testados e com garantia.'],['card','Pagamento flexível','Desconto no Pix ou até 12x no cartão.'],['pin','Atendimento presencial','Nossa equipe na Vila Andrade.']].map(([i,t,d])=>`<div>${icon(i,29)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>${locationBlock()}${faq()}`}
 
 
@@ -91,12 +92,12 @@ function compareButton(p){
 }
 function compareList(){
  const rows=[...compare].map(id=>products.find(x=>x.id===id))
- openBox('Compare os iPhones',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${p.gb} GB · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><strong>${money(p.pix)}</strong><small>no Pix</small><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
+ openBox('Compare os aparelhos',`<div class="duo">${rows.map(p=>`<a href="#produto/${p.id}">${art(p.img,p.name)}<b>${p.name}</b><small>${p.gb} GB · ${p.color}</small><hr>Bateria ${p.battery?p.battery+"%":"Não informada"}<hr><strong>${money(p.pix)}</strong><small>no Pix</small><hr>12x de ${money(p.monthly)}<small>sem juros</small><span>Ver detalhes →</span></a>`).join('')}</div><button class="inline" data-action="clearCompare">Limpar comparação</button>`,'wide')
 }
 const filter={q:'',mem:'',sort:'',max:'',health:false}
 const options=(labels,value)=>labels.map(([v,l])=>`<option value="${v}" ${v==value?'selected':''}>${l}</option>`).join('')
 const search=(id,placeholder,value='')=>`<label class="search">${icon('search')}<input id="${id}" type="search" autocomplete="off" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(value)}"></label>`
-function shop(){return `<section class="wrap page"><div class="eyebrow">Seminovos revisados</div><h1>Escolha seu iPhone<span>.</span></h1><p>Garantia da loja e pagamento em até 12x sem juros.</p>
+function shop(){return `<section class="wrap page"><div class="eyebrow">Seminovos revisados</div><h1>Escolha seu aparelho<span>.</span></h1><p>Garantia da loja e pagamento em até 12x sem juros.</p>
 <div class="controls">${search('catalogQuery','Modelo, cor ou capacidade',filter.q)}
 <select aria-label="Armazenamento" data-filter="mem">${options([['','Armazenamento'],...[...new Set(products.map(p=>+p.gb))].sort((a,b)=>a-b).map(g=>[g,g+' GB'])],filter.mem)}</select>
 <select aria-label="Preço máximo" data-filter="max">${options([['','Preço no Pix'],[2000,'Até R$ 2.000'],[3000,'Até R$ 3.000'],[3500,'Até R$ 3.500']],filter.max)}</select>
@@ -113,7 +114,7 @@ function listings(){
 }
 let photoIndex=0;
 function galleryImage(p){return art(p.photos[photoIndex]??p.img,p.name)}
-function galleryCaption(p){return p.photos.length?'Foto '+(photoIndex+1)+' de '+p.photos.length:'Imagem ilustrativa'}
+function galleryCaption(p){return p.photos.length?'Foto '+(photoIndex+1)+' de '+p.photos.length:p.img===null?'Sem foto cadastrada':'Imagem ilustrativa'}
 function gallery(p){
  return `<div class="productGallery"><div class="bigphoto"><button id="galleryMain" data-action="zoom" aria-label="Ampliar foto">${galleryImage(p)}${icon('plus',25)}</button><small id="galleryCaption" aria-live="polite">${galleryCaption(p)}</small></div>${p.photos.length>1?`<div class="galleryNav"><button type="button" data-action="photoPrev" aria-label="Foto anterior">${icon('back',19)}</button><button type="button" data-action="photoNext" aria-label="Próxima foto">${icon('arrow',19)}</button></div>${miniPhotos(p,true)}`:''}</div>`
 }
