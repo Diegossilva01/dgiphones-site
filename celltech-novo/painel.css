@@ -194,3 +194,31 @@ button:disabled{opacity:.55;cursor:default}
 .doc-clause{font-size:12px;margin:7px 0;color:#292c32;white-space:normal}
 .doc-signature{font-size:11px;border-top:1px solid #333;margin:34px 0 12px;padding-top:5px;max-width:360px;text-align:center;break-inside:avoid}
 @media print{.purchaseDoc .doc-clause{break-inside:avoid}.purchaseDoc .doc-signature{margin-top:23px}.purchaseDoc{padding:14px}.purchaseDoc footer{margin-top:10px}}
+
+/* Purchase receipt: document typography, structured cards and signature area. */
+.purchasePro{max-width:760px;border:1px solid #dce0e5;border-top:5px solid #e6af24;padding:25px 27px;color:#22262d;font-size:12px;line-height:1.4;font-family:Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+.purchasePro h2,.purchasePro h3,.purchasePro p{margin:0;color:#22262d}
+.purchaseHeader{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:17px;border-bottom:1px solid #dde1e6}
+.receiptIdentity{display:flex;align-items:center;gap:10px;min-width:0}
+.receiptMark{width:43px;height:43px;flex:none;border-radius:9px;background:#20242a;color:#f5c343;font-size:31px;font-weight:800;display:grid;place-items:center}
+.receiptIdentity b{display:block;font-size:24px;line-height:1;letter-spacing:-1px}.receiptIdentity div>span{font-size:9px;letter-spacing:.28em;color:#666f7a;font-weight:700}
+.receiptContact{text-align:right;font-size:10px;color:#59616e;line-height:1.5}
+.purchaseTitle{margin:19px 0 15px}.purchaseTitle h2{font-size:22px;font-weight:750;letter-spacing:-.045em;line-height:1.16}
+.purchaseMeta{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;color:#626a75;font-size:10px}.purchaseMeta span:first-child{font-weight:700}
+.purchaseParties{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:13px 0}
+.purchaseParty{padding:12px;border:1px solid #dce0e5;border-radius:8px;background:#f8f9fa;min-width:0}
+.purchasePro h3{font-size:10px;letter-spacing:.065em;font-weight:800;margin:0 0 10px;color:#3c4655}
+.purchaseField{min-width:0;margin-bottom:7px}.purchaseField:last-child{margin-bottom:0}
+.purchaseField span,.purchasePayment span,.purchaseNotes>span{display:block;color:#626a75;font-size:10px}
+.purchaseField b{display:block;font-size:12px;font-weight:650;color:#20242a;margin-top:2px}
+.purchaseBlock{margin:14px 0}.purchaseBlock h3,.purchaseTerms h3{border-bottom:1px solid #dce0e5;padding-bottom:7px}
+.purchaseDevice{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:9px 12px}.purchaseDevice .purchaseField{margin:0}
+.purchaseDevice .purchaseField:nth-child(4),.purchaseDevice .purchaseField:nth-child(5){grid-column:span 1}
+.purchasePayment{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:8px;background:#f9f3df;border:1px solid #e0c876;margin:13px 0}
+.purchasePayment>div:last-child{text-align:right}.purchasePayment b{display:block;font-size:13px}.purchasePayment strong{display:block;font-size:24px;line-height:1.07;color:#20242a;letter-spacing:-.04em}
+.purchaseNotes{margin-top:12px;padding:9px 10px;background:#f8f9fa;border-left:3px solid #d4aa39}.purchaseNotes p{white-space:pre-wrap;font-size:11px}
+.purchaseTerms{margin-top:15px}.purchaseTerms p{font-size:11px;line-height:1.46;margin:7px 0;color:#414751}.purchaseTerms p b{color:#252a32;font-weight:750}
+.purchaseSignatures{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:40px 0 16px;break-inside:avoid}.purchaseSignatures div{border-top:1px solid #4a525c;text-align:center;padding-top:7px;font-size:9.5px}.purchaseSignatures b,.purchaseSignatures span{display:block}.purchaseSignatures span{color:#616975;margin-top:3px}
+.purchaseFooter{border-top:1px solid #dce0e5;padding-top:9px;color:#6a717b;font-size:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:520px){.purchasePro{padding:16px 13px}.receiptIdentity b{font-size:20px}.receiptMark{width:35px;height:35px;font-size:25px}.receiptContact{font-size:9px}.purchaseTitle h2{font-size:17px}.purchaseParties{grid-template-columns:1fr}.purchaseDevice{grid-template-columns:1fr 1fr}.purchasePayment strong{font-size:20px}.purchaseSignatures{grid-template-columns:1fr;gap:37px}}
+@media print{.purchasePro{max-width:none;border-radius:0;padding:14px 18px;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.purchasePro .purchaseParties,.purchasePro .purchaseSignatures{grid-template-columns:1fr 1fr}.purchasePro .purchaseDevice{grid-template-columns:1.35fr 1fr 1fr}.purchaseSignatures{margin-top:28px}.purchaseParty,.purchasePayment,.purchaseTerms p,.purchaseBlock{break-inside:avoid}}

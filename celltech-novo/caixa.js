@@ -189,7 +189,109 @@ function wrapPurchasePDF(text,max){
  if(line)chunks.push(line);
  return chunks.length?chunks:[''];
 }
+// Native A4 purchase document. No image or font downloads; the PDF remains selectable and printable.
+function purchasePDF(x){
+ const W=595,H=842,M=40,CW=W-2*M,ink='.13 .15 .18',muted='.34 .38 .43',gold='.88 .68 .16',border='.85 .87 .89',soft='.97 .975 .98',cream='.98 .95 .85',pages=[];
+ let stream='',y=0;
+ const clean=v=>String(v??'').normalize('NFC').replace(/[‒–—]/g,'-').replace(/[^\x20-\x7e\u00a0-\u00ff]/g,' ');
+ const val=v=>v===undefined||v===null||String(v).trim()===''?'—':v;
+ const width=(str,size,bold=false)=>Array.from(clean(str)).reduce((sum,c)=>sum+(/\s/.test(c)?.28:/[ilI1.,:;!'|]/.test(c)?.29:/[mwMW@%&]/.test(c)?.87:/[A-Z0-9]/.test(c)?.65:.56),0)*size*(bold?1.04:1);
+ function wrap(text,w,size,bold=false){
+  const lines=[];let line='';
+  for(let word of clean(text).trim().split(/\s+/)){
+   while(width(word,size,bold)>w){let n=1;while(n<word.length&&width(word.slice(0,n+1),size,bold)<=w)n++;if(line){lines.push(line);line=''}lines.push(word.slice(0,n));word=word.slice(n)}
+   if(line&&width(line+' '+word,size,bold)>w){lines.push(line);line=''}
+   line+=(line?' ':'')+word;
+  }
+  if(line)lines.push(line);return lines.length?lines:[''];
+ }
+ function rect(xp,top,w,h,color){stream+=color+' rg '+xp+' '+(H-top-h)+' '+w+' '+h+' re f\n'}
+ function box(xp,top,w,h,fill=soft){rect(xp,top,w,h,fill);stream+=border+' RG .7 w '+xp+' '+(H-top-h)+' '+w+' '+h+' re S\n'}
+ function text(txt,xp,top,size=10,bold=false,color=ink){
+  const hex=Array.from(clean(txt),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+  stream+=color+' rg BT /F'+(bold?2:1)+' '+size+' Tf '+xp+' '+(H-top-size)+' Td <'+hex+'> Tj ET\n';
+ }
+ function wrapped(txt,xp,top,w,size=10,bold=false,color=ink,gap=3){
+  const lines=wrap(txt,w,size,bold);for(let i=0;i<lines.length;i++)text(lines[i],xp,top+i*(size+gap),size,bold,color);return top+lines.length*(size+gap);
+ }
+ function newPage(){
+  if(stream)pages.push(stream);stream='';
+  rect(0,0,W,H,'1 1 1');rect(M,26,CW,4,gold);
+  rect(M,43,38,38,ink);text('C',M+8,44,29,true,'1 .79 .23');
+  text('CellTech',M+49,43,22,true);text('P A N A M B Y',M+50,68,8.5,true,muted);
+  text('Rua Itapaiúna, 2960 - Vila Andrade',M+300,43,9,false,muted);
+  text('São Paulo - SP',M+300,55,9,false,muted);
+  text('WhatsApp (11) 97703-0517',M+300,67,9,false,muted);
+  rect(M,94,CW,.7,border);
+  rect(M,804,CW,.7,border);
+  text('Documento comercial. Não substitui documento fiscal.',M,812,8,false,muted);
+  text('CellTech Panamby | Página '+(pages.length+1),M+345,812,8,false,muted);
+  y=107;
+  if(pages.length){text('CONTINUAÇÃO DO RECIBO DE COMPRA',M,y,12,true);y=wrapped('Nº '+x.id,M,y+17,CW,9,false,muted)+9}
+ }
+ const ensure=h=>{if(y+h>792)newPage()};
+ const label=(t,xp,top)=>text(t,xp,top,8.2,true,muted);
+ const heading=t=>{ensure(26);text(t,M,y,10.5,true,ink);rect(M,y+15,CW,.65,border);y+=23};
+ const fHeight=(v,w)=>9+wrap(val(v),w,10.5,true).length*13.5+6;
+ function field(l,v,xp,top,w){label(l,xp,top);return wrapped(val(v),xp,top+10,w,10.5,true,ink,3)+6}
+ function cards(){
+  const gap=12,w=(CW-gap)/2,pad=12;
+  const left=[['Nome completo',x.client],['CPF',x.cpf],['Telefone',x.phone]],right=[['Empresa','CellTech Panamby'],['Responsável pela compra',x.seller]];
+  const height=Math.max(...[left,right].map(a=>31+a.reduce((n,[,v])=>n+fHeight(v,w-24),0)));
+  ensure(height+12);for(const [j,a] of [left,right].entries()){
+   const xp=M+j*(w+gap);box(xp,y,w,height);text(j?'COMPRADORA':'VENDEDOR / DECLARANTE',xp+pad,y+12,9.5,true);
+   let top=y+30;for(const[l,v]of a)top=field(l,v,xp+pad,top,w-24);
+  }y+=height+13;
+ }
+ function deviceRow(fields){
+  const w=CW/fields.length;
+  const height=Math.max(...fields.map(([,v])=>fHeight(v,w-16)));
+  ensure(height+3);
+  fields.forEach(([l,v],i)=>field(l,v,M+i*w,y,w-16));y+=height+1;
+ }
+ function noteBlock(){
+  if(!x.notes)return;heading('RESSALVAS / OBSERVAÇÕES');
+  const lines=wrap(x.notes,CW,9.6);
+  for(const l of lines){ensure(15);text(l,M,y,9.6,false,muted);y+=13}y+=8;
+ }
+ newPage();
+ const title=/iphone/i.test(x.model||x.name)?'RECIBO DE COMPRA DE IPHONE':'RECIBO DE COMPRA DE APARELHO';
+ y=wrapped(title,M,y,CW,20,true)+4;
+ y=wrapped('Nº '+x.id+'   |   '+date(x.date),M,y,CW,10,false,muted)+12;
+ cards();
+ heading('APARELHO ADQUIRIDO');
+ deviceRow([['Modelo',x.model||x.name],['Armazenamento',x.capacity],['Cor',x.color]]);
+ deviceRow([['IMEI',x.imei],['IMEI 2',x.imei2]]);
+ const leftW=245,rightW=CW-leftW-32,amount=money(x.amount),amountSize=width(amount,22,true)>rightW?16:22;
+ const paymentH=Math.max(55,30+wrap(val(x.pay),leftW-24,11,true).length*14,26+wrap(amount,rightW,amountSize,true).length*(amountSize+3));
+ ensure(paymentH+12);box(M,y,CW,paymentH,cream);rect(M,y,4,paymentH,gold);
+ label('Forma de pagamento',M+14,y+9);wrapped(val(x.pay),M+14,y+22,leftW-24,11.5,true);
+ label('Valor pago',M+leftW+10,y+9);wrapped(amount,M+leftW+10,y+20,rightW,amountSize,true);y+=paymentH+15;
+ noteBlock();
+ heading('DECLARAÇÃO DE PROCEDÊNCIA E RESPONSABILIDADE');
+ for(const clause of purchaseClauses){
+  const m=clause.match(/^(\d+\. [^.]+\.)\s+(.*)$/),intro=m?.[1]||'',body=m?.[2]||clause,lines=wrap(body,CW,9.5);
+  ensure(15+lines.length*12+6);text(intro,M,y,10,true);y+=13;
+  for(const l of lines){ensure(15);text(l,M,y,9.5,false,muted);y+=12}
+  y+=5;
+ }
+ const sigW=(CW-30)/2,sigs=[['Assinatura do vendedor / declarante',x.client],['Assinatura do responsável pela CellTech Panamby',x.seller]];
+ ensure(42+Math.max(...sigs.map(([l,v])=>wrap(l,sigW,9,true).length*11+wrap(val(v),sigW,8.5).length*10.5)));
+ y+=29;for(const [i,sig] of sigs.entries()){
+  const xp=M+i*(sigW+30);rect(xp,y,sigW,.7,muted);
+  const top=wrapped(sig[0],xp,y+7,sigW,9,true,ink,2);wrapped(val(sig[1]),xp,top,sigW,8.5,false,muted,2);
+ }
+ pages.push(stream);
+ const objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
+ for(const p of pages){const n=objects.length;kids.push(n+' 0 R');objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(n+1)+' 0 R >>','<< /Length '+p.length+' >>\nstream\n'+p+'endstream')}
+ objects[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
+ let pdf='%PDF-1.4\n',offsets='0000000000 65535 f \n';
+ for(let i=1;i<objects.length;i++){offsets+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const start=pdf.length;
+ return new TextEncoder().encode(pdf+'xref\n0 '+objects.length+'\n'+offsets+'trailer\n<< /Root 1 0 R /Size '+objects.length+' >>\nstartxref\n'+start+'\n%%EOF');
+}
 function pdfBytes(x){
+ if(x.purchase)return purchasePDF(x);
  const objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']
  const pages=[]
  let stream='',y=0
