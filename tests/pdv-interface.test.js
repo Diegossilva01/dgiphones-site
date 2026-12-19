@@ -212,6 +212,9 @@ test('produtos e acessórios mostram cadastro e edição para perfil autorizado,
  await run('render()');
  assert.match(sandbox.extra,/data-act="newProduct".*Cadastrar produto/);
  assert.match(result.innerHTML,/data-act="product:PROD-1".*Editar/);
+ run("user={id:'F',perfil:'Funcionário'};drawResults()");
+ assert.match(result.innerHTML,/data-act="product:PROD-1".*Editar/);
+ await run('render()');assert.match(sandbox.extra,/data-act="newProduct".*Cadastrar produto/);
  run("user={id:'R',perfil:'Revendedor'};drawResults()");
  assert.doesNotMatch(result.innerHTML,/data-act="product:/);
 });

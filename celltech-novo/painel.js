@@ -47,7 +47,7 @@ function retryPhoto(img){
 }
 document.addEventListener('error',e=>{if(e.target.matches?.('.realThumb img'))retryPhoto(e.target)},true);
 const isAdmin=()=>norm(user?.perfil).trim()==='administrador',isReseller=()=>norm(user?.perfil).trim()==='revendedor';
-const canManageProducts=()=>pdv&&isAdmin();
+const canManageProducts=()=>pdv&&['administrador','funcionario'].includes(norm(user?.perfil).trim());
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
@@ -91,7 +91,7 @@ async function render(){
    }else{
      activeData=view==='stock'?db.stock:db.goods
      const productTools=view==='goods'&&canManageProducts()?btn('＋ Cadastrar produto','newProduct','primary'):'';
-     const productNotice=view==='goods'&&pdv&&!canManageProducts()?'<p class="notice">O seu perfil permite consultar os produtos. O cadastro e a edição são restritos aos administradores.</p>':'';
+     const productNotice=view==='goods'&&pdv&&!canManageProducts()?'<p class="notice">O seu perfil permite consultar os produtos. O cadastro e a edição são restritos à equipe autorizada.</p>':'';
      shell(productNotice+'<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar"></div><div id="results"></div>',view==='stock'?'<a class="primary" href="#purchase">Nova compra</a>':productTools);drawResults()
    }
  }else if(view==='sales'||view==='history'||view==='crm'||view==='os'){

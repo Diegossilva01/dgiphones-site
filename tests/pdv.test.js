@@ -19,7 +19,7 @@ function fake(){
   const db={clean:r=>{const{_key,_linha,...data}=r;return structuredClone(data)},get:async(n,id)=>structuredClone(tab(n).get(id)),rows:async n=>[...tab(n).values()].map(x=>structuredClone(x)),
     add:async(n,k,d)=>{if(tab(n).has(k))return [];tab(n).set(k,structuredClone(d));return [{record_key:k}]},
     query:async (sql,args)=>{
-      calls++;if(sql===pdv.UPDATE_GROUP_SQL){const changes=JSON.parse(args[0]);if(changes.some(e=>JSON.stringify(tab(e.collection).get(e.record_key))!==JSON.stringify(e.previous)))return [];for(const e of changes)tab(e.collection).set(e.record_key,e.replacement);return changes.map(e=>({record_key:e.record_key}));}assert.equal(sql,pdv.SQL);
+      calls++;if(sql.startsWith('UPDATE ct_records SET data=$3::jsonb')){const [collection,key,data,previous]=args;if(JSON.stringify(tab(collection).get(key))!==previous)return [];tab(collection).set(key,JSON.parse(data));return [{record_key:key}];}if(sql===pdv.UPDATE_GROUP_SQL){const changes=JSON.parse(args[0]);if(changes.some(e=>JSON.stringify(tab(e.collection).get(e.record_key))!==JSON.stringify(e.previous)))return [];for(const e of changes)tab(e.collection).set(e.record_key,e.replacement);return changes.map(e=>({record_key:e.record_key}));}assert.equal(sql,pdv.SQL);
       const [expected,id,head,mirrors]=[JSON.parse(args[0]),args[1],JSON.parse(args[2]),JSON.parse(args[3])];
       if(expected.some(e=>JSON.stringify(tab(e.collection).get(e.record_key))!==JSON.stringify(e.previous)))return [];
       if(tab('VendasPDV').has(id))throw Error('duplicate key');
@@ -86,10 +86,12 @@ test('histórico limita vendas PDV aos próprios funcionários e permite admin c
  assert.equal((await pdv.listSales(db,{},admin)).vendas.length,1);
  assert.equal((await pdv.listSales(db,{},{id:'OTHER',perfil:'Funcionário'})).vendas.length,0);
 });
-test('somente administrador cadastra produtos',async()=>{
+test('equipe cadastrada pode cadastrar e editar acessórios; revendedores não podem',async()=>{
  const {db}=fake(),data={descricao:'Cabo',sku:'C-1',quantidade:3,custoCentavos:1000,precoCentavos:3000};
- await assert.rejects(pdv.saveProduct(db,data,user),/administradores/);
- const x=await pdv.saveProduct(db,data,admin);assert.equal(x.produto.Quantidade,3);assert.equal(x.produto['Preço de venda'],30);
+ for(const perfil of ['Revendedor','Outro',''])await assert.rejects(pdv.saveProduct(db,data,{perfil}),/administradores e funcionários/);
+ const x=await pdv.saveProduct(db,data,user);assert.equal(x.produto.Quantidade,3);assert.equal(x.produto['Preço de venda'],30);assert.equal(x.produto['ID Funcionário responsável'],user.id);
+ const y=await pdv.saveProduct(db,{...data,idProduto:x.idProduto,versao:x.produto.Versao,quantidade:5},admin);assert.equal(y.produto.Quantidade,5);assert.equal(y.produto['ID Funcionário responsável'],admin.id);
+ await assert.rejects(pdv.saveProduct(db,{...data,idProduto:x.idProduto,versao:x.produto.Versao},user),/atualizado/);
 });
 test('sem estoque vinculado, caixa avulso é válido',async()=>{
  const {db,tab}=fake(),d={idempotencia:crypto.randomUUID(),nome:'Cliente',itens:[{tipo:'avulso',descricao:'Película',quantidade:1,precoCentavos:5000,custoCentavos:1000}],pagamentos:[{forma:'Dinheiro',valorCentavos:5000}]};
