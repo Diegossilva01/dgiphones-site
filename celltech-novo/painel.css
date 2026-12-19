@@ -222,3 +222,43 @@ button:disabled{opacity:.55;cursor:default}
 .purchaseFooter{border-top:1px solid #dce0e5;padding-top:9px;color:#6a717b;font-size:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:520px){.purchasePro{padding:16px 13px}.receiptIdentity b{font-size:20px}.receiptMark{width:35px;height:35px;font-size:25px}.receiptContact{font-size:9px}.purchaseTitle h2{font-size:17px}.purchaseParties{grid-template-columns:1fr}.purchaseDevice{grid-template-columns:1fr 1fr}.purchasePayment strong{font-size:20px}.purchaseSignatures{grid-template-columns:1fr;gap:37px}}
 @media print{.purchasePro{max-width:none;border-radius:0;padding:14px 18px;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.purchasePro .purchaseParties,.purchasePro .purchaseSignatures{grid-template-columns:1fr 1fr}.purchasePro .purchaseDevice{grid-template-columns:1.35fr 1fr 1fr}.purchaseSignatures{margin-top:28px}.purchaseParty,.purchasePayment,.purchaseTerms p,.purchaseBlock{break-inside:avoid}}
+
+/* Sistema de cores do painel: ações, indicadores e estados. */
+body{--positive:#086747;--positive-bg:#e7f7ee;--positive-line:#b7e5cb;--info:#185ba7;--info-bg:#eaf3ff;--info-line:#c6dcfa;--danger:#a52635;--danger-bg:#ffedf0;--danger-line:#f3c5cb;--warning:#8a5905;--warning-bg:#fff3d7;--warning-line:#f6dda2;--violet:#6543a0;--violet-bg:#f2edff;--violet-line:#dbcef7}
+body.dark{--positive:#95e4b7;--positive-bg:#173b2e;--positive-line:#2e6249;--info:#a5ccff;--info-bg:#1d344d;--info-line:#385673;--danger:#ffb3bc;--danger-bg:#48262f;--danger-line:#75424e;--warning:#ffda85;--warning-bg:#44371d;--warning-line:#715c2d;--violet:#d3c0ff;--violet-bg:#352a4b;--violet-line:#5b477d}
+.tone-positive{--tone:var(--positive);--tone-bg:var(--positive-bg);--tone-line:var(--positive-line)}
+.tone-info{--tone:var(--info);--tone-bg:var(--info-bg);--tone-line:var(--info-line)}
+.tone-danger{--tone:var(--danger);--tone-bg:var(--danger-bg);--tone-line:var(--danger-line)}
+.tone-warning{--tone:var(--warning);--tone-bg:var(--warning-bg);--tone-line:var(--warning-line)}
+.tone-neutral{--tone:var(--violet);--tone-bg:var(--violet-bg);--tone-line:var(--violet-line)}
+.cards .metricCard{border:1px solid var(--tone-line);border-top:3px solid var(--tone);background:var(--tone-bg);border-radius:15px}
+.metricCard strong{color:var(--tone);font-weight:720;overflow-wrap:anywhere}
+.metricCard>small:first-child{color:var(--tone);font-weight:650}
+.metricCard>small:last-child{color:var(--sub)}
+.tag:is(.tone-positive,.tone-info,.tone-danger,.tone-warning){color:var(--tone);background:var(--tone-bg);border:1px solid var(--tone-line)}
+/* Azul: edição, gestão e atendimento; violeta: documentos e comprovantes. */
+main button:not(.primary):is([data-act^="product:"],[data-act^="lead:"],[data-act^="native:stock:"],[data-act^="native:edit"],[data-act^="native:arrival:"],[data-act^="native:staff:"],[data-act^="native:osStatus:"],[data-act^="native:osCost:"],[data-act^="native:commission:"],[data-act^="native:advance:"],[data-act^="native:pay:"],[data-act^="native:pix:"]),.quick button,[data-pos="addPay"]{background:var(--info-bg);border-color:var(--info-line);color:var(--info)}
+main button[data-act^="receipt:"],dialog button:is([data-pos="download"],[data-pos="print"]){background:var(--violet-bg);border-color:var(--violet-line);color:var(--violet)}
+/* Verde: concluir ou compartilhar; vermelho: excluir, remover ou estornar. */
+#basket #finish:not(:disabled),#checkout #confirmSale:not(:disabled),#productForm button.primary:not(:disabled),#leadForm button.primary:not(:disabled),#extra button.primary:not(:disabled),#nativeForm button.primary:not(:disabled){background:#0c8051;border-color:#0c8051;color:#fff}
+#basket #finish:disabled,#checkout #confirmSale:disabled{background:var(--soft);border-color:var(--border);color:var(--sub);cursor:not-allowed;transform:none}
+dialog button[data-pos="share"]{background:var(--positive-bg);border-color:var(--positive-line);color:var(--positive)}
+main button:is([data-act^="cancelSale:"],[data-act^="native:deleteRecord:"],[data-pos^="drop:"]),dialog button[data-pos^="removePay:"]{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+#cancelSaleForm button.primary:not(:disabled){background:#b52d3d;color:white;border-color:#b52d3d}
+#nativeForm button.dangerAction{background:#b52d3d;border-color:#b52d3d;color:white}
+button:disabled{cursor:not-allowed;opacity:.65}
+main button:not(.chartDay):focus-visible,dialog button:focus-visible,main input:focus-visible,main select:focus-visible,dialog input:focus-visible,dialog select:focus-visible{outline:2px solid #d09915;outline-offset:2px}
+main td:is([data-label="Preço"],[data-label="Valor de venda"],[data-label="Preço de revenda"],[data-label="Valor"],[data-label="Comissão"]),.pick>b{color:var(--positive);font-weight:700;font-variant-numeric:tabular-nums}
+main td:is([data-label="A pagar"],[data-label="Desconto"],[data-label="Atrasos"],[data-label="Vales"]){color:var(--warning);font-weight:650;font-variant-numeric:tabular-nums}
+#basket>.line:has(#grand){background:var(--positive-bg);border:1px solid var(--positive-line);border-radius:12px;padding:10px 12px}
+#grand,#sub{color:var(--positive);font-variant-numeric:tabular-nums}
+#cuts,#warning{color:var(--danger)}
+#warning:empty{display:none}
+#basket input[data-num="discount"],.numbers input[data-num^="price:"],#productForm input[name="price"]{background:var(--positive-bg);border-color:var(--positive-line);font-weight:650;color:var(--positive)}
+#basket input[data-num^="cut:"]{background:var(--warning-bg);border-color:var(--warning-line);color:var(--warning)}
+#productForm input[name="cost"]{background:var(--warning-bg);border-color:var(--warning-line);color:var(--warning)}
+.tabs .selected{background:var(--info-bg);color:var(--info);border:1px solid var(--info-line)}
+.pick i{background:var(--positive-bg);color:var(--positive)}
+@media(max-width:650px){.cards .metricCard{border-radius:12px;border-top-width:3px}}
+
+.tag.green{color:var(--positive);background:var(--positive-bg)}.tag.negative{color:var(--danger);background:var(--danger-bg)}.tag.amber{color:var(--warning);background:var(--warning-bg)}

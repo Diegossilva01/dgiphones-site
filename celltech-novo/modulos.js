@@ -100,7 +100,7 @@ function nativeAction(action,i){
  }
  if(action==='deleteRecord'){
   const purchase=activeData[i].kind==='purchase';
-  return nativeForm('Excluir registro',[['motivo','Motivo','textarea'],passField],{},d=>api(purchase?'excluirCompra':'excluirVenda',{...d,[purchase?'idCompra':'idVenda']:record[purchase?'ID Compra':'ID Venda']}),{message:'O registro será excluído da operação e o histórico de exclusão será preservado.',label:'Confirmar exclusão'});
+  return nativeForm('Excluir registro',[['motivo','Motivo','textarea'],passField],{},d=>api(purchase?'excluirCompra':'excluirVenda',{...d,[purchase?'idCompra':'idVenda']:record[purchase?'ID Compra':'ID Venda']}),{message:'O registro será excluído da operação e o histórico de exclusão será preservado.',label:'Confirmar exclusão',button:'dangerAction'});
  }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="native:"]');if(!b||busy)return;const [,action,i]=b.dataset.act.split(':');nativeAction(action,Number(i))});

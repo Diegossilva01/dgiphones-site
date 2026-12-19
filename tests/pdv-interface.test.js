@@ -255,3 +255,13 @@ test('gráfico de faturamento mostra data e valor exato, inclusive dias sem vend
  assert.match(markup,/class="chartDay" aria-label=/);
  assert.match(read('painel.css'),/chartDay:hover \.chartTip/);
 });
+
+test('indicadores e status do painel recebem cores sem alterar os valores',()=>{
+ const {run}=panelContext();
+ assert.match(run("cards([['Faturamento hoje','R$ 2.148,00'],['Lucro no mês','-R$ 10,00'],['Pendentes',2],['Estoque disponível',11]])"),/tone-positive[\s\S]*2\.148,00[\s\S]*tone-danger[\s\S]*tone-warning[\s\S]*tone-info/);
+ assert.match(run("tag('Ativo')"),/tone-positive/);
+ assert.match(run("tag('Inativo')"),/tone-danger/);
+ assert.match(run("tag('Pendente')"),/tone-warning/);
+ assert.match(read('painel.css'),/--positive-bg:#e7f7ee/);
+ assert.match(read('painel.css'),/body\.dark\{--positive:/);
+});

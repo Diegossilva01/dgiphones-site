@@ -8,7 +8,16 @@ const value=x=>{let s=String(x??'').replace(/R\$|\s/g,'');return Number(s.includ
 const options=(list,v)=>list.map(a=>{let [k,t]=Array.isArray(a)?a:[a,a];return '<option value="'+esc(k)+'" '+(String(k)===String(v)?'selected':'')+'>'+esc(t)+'</option>'}).join('')
 const fields=(...rows)=>rows.flatMap(r=>typeof r==='string'?r.split(' ').map(v=>v.split(':')):[r])
 function field([k,l,t],r={}){let v=r[k]??'',a='name="'+esc(k)+'" '+(t==='?'?'':'required');return '<label>'+esc(l.replaceAll('_',' '))+(Array.isArray(t)?'<select '+a+'>'+options(t,v)+'</select>':k==='notes'?'<textarea '+a+'>'+esc(v)+'</textarea>':'<input '+a+' type="'+(t==='n'?'number':t==='password'?'password':'text')+'" '+(t==='password'?'autocomplete="current-password"':'')+' value="'+esc(v)+'" '+(t==='n'?'min="0" step="'+(['qty','warranty'].includes(k)?1:0.01)+'"':'')+'>')+'</label>'}
-const icon=i=>['▦','▣','▤','▧','＋','↗','◉'][i%7],tag=t=>'<span class="tag">'+esc(t)+'</span>'
+const icon=i=>['▦','▣','▤','▧','＋','↗','◉'][i%7];
+function statusTone(t){
+ const s=norm(t).trim();
+ if(['ativo','disponivel','aprovada','aprovado','atendido','celular comprado','servico finalizado','entregue','pronto para retirada','salario pago','comissao paga','abonado','registrado'].includes(s))return 'positive';
+ if(['inativo','negada','negado','estornada','cancelado','cancelada','oferta recusada','recusado'].includes(s))return 'danger';
+ if(['pendente','salario pendente','comissao pendente','aguardando peca','em contato','em manutencao'].includes(s))return 'warning';
+ if(['novo','recebido'].includes(s))return 'info';
+ return '';
+}
+const tag=t=>'<span class="tag'+(statusTone(t)?' tone-'+statusTone(t):'')+'">'+esc(t)+'</span>'
 const btn=(text,act,cls='')=>'<button data-act="'+esc(act)+'" class="'+cls+'">'+esc(text)+'</button>'
 const panel=(title,body,act='')=>'<section><div class="line"><h2>'+esc(title)+'</h2>'+act+'</div>'+body+'</section>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+esc(heads.split('|')[i])+'">'+x+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="20">Nenhum registro encontrado.</td></tr>')+'</tbody></table></div>'
@@ -19,7 +28,15 @@ function revenueChart(days){
   return '<button type="button" class="chartDay" aria-label="'+esc(label)+'" aria-pressed="false"><i aria-hidden="true" style="height:'+Math.max(0,Math.min(100,100*(Number(x.faturamento)||0)/max))+'%"></i><small class="chartDate">'+esc(x.data)+'</small><span class="chartTip" aria-hidden="true"><span>'+esc(x.data)+' · Faturamento</span><b>'+esc(amount)+'</b></span></button>'
  }).join('')+'</div>';
 }
-const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
+function metricTone(t,v){
+ const s=norm(t).trim();
+ if(s.includes('negad')||((s.includes('lucro')||s.includes('faturamento'))&&/[-−]/.test(String(v))))return 'danger';
+ if(s.includes('faturamento')||s.includes('lucro')||s.includes('aprovad'))return 'positive';
+ if(s.includes('pendente')||s.includes('compras')||s.includes('despesas'))return 'warning';
+ if(s.includes('estoque')||s.includes('vendas'))return 'info';
+ return 'neutral';
+}
+const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section class="metricCard tone-'+metricTone(t,v)+'"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
 const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações',catalog:'Catálogo de revenda'}
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
