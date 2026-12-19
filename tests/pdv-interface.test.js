@@ -86,3 +86,13 @@ test('payments render directly from existing authenticated API, no embedded logi
  await run("user={perfil:'Administrador'};shell=(html)=>{globalThis.rendered=html};api=async a=>a==='listarFinanceiroEquipe'?pay:{vales:[]};renderNative('payroll',generation)");
  assert.match(sandbox.rendered,/Pessoa exemplo/);assert.match(sandbox.rendered,/1\.200,00/);assert.doesNotMatch(sandbox.rendered,/iframe|gestao.html/);
 });
+
+test('Celulares lists only available phones and preserves original record indexes',()=>{
+ const {run,sandbox}=panelContext(),results={};
+ sandbox.document.querySelector=()=>results;
+ run("page='stock';db.stock=[{name:'iPhone Vendido',state:'Vendido'},{name:'iPhone Disponivel',state:'Disponível'},{name:'iPhone Inativo',state:'Inativo'}];activeData=db.stock;drawResults()");
+ assert.match(results.innerHTML,/iPhone Disponivel/);
+ assert.doesNotMatch(results.innerHTML,/iPhone Vendido|iPhone Inativo/);
+ assert.equal(run('db.stock.length'),3);
+ run("query='vendido';drawResults()");assert.doesNotMatch(results.innerHTML,/iPhone Vendido/);
+});
