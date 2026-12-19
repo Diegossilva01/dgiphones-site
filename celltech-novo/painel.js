@@ -18,7 +18,7 @@ let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
 const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id)),thumb=p=>'<span class="thumb">'+icon(2)+'</span>'
 const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor'
-const legacy=()=>'<a class="primary" href="/funcionario.html">Abrir gestão atual ↗</a>'
+const legacy=()=>'<a class="primary" href="/gestao.html">Abrir gestão completa ↗</a>'
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
@@ -31,13 +31,13 @@ let timeout
 function notify(t){$('#toast').textContent=t;clearTimeout(timeout);timeout=setTimeout(()=>$('#toast').textContent='',6000)}
 function loginScreen(message=''){
  $('aside').innerHTML='';document.body.classList.add('loginMode')
- $('main').innerHTML='<div class="loginCard"><div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><h1>Acessar painel</h1><p>Entre com o usuário que já utiliza no sistema.</p><form id="login"><label>Usuário<input name="usuario" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p id="loginStatus" role="alert">'+esc(message)+'</p><button class="primary">Entrar</button></form><a href="index.html">Voltar ao site</a> · <a href="/funcionario.html">Painel atual</a></div>'
+ $('main').innerHTML='<div class="loginCard"><div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><h1>Acessar painel</h1><p>Entre com o usuário que já utiliza no sistema.</p><form id="login"><label>Usuário<input name="usuario" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p id="loginStatus" role="alert">'+esc(message)+'</p><button class="primary">Entrar</button></form><a href="/">Voltar ao site</a> · <a href="/gestao.html">Gestão completa</a></div>'
  $('#login').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{const v=await api('login',Object.fromEntries(new FormData(e.target)));e.target.reset();await begin(v.funcionario)}catch(e){$('#loginStatus').textContent=e.message;b.disabled=false}}
 }
-async function begin(u){user=u;if(isReseller()){location.href='/funcionario.html';return}document.body.classList.remove('loginMode');let status=await api('statusPDV');pdv=status.habilitado;await navigate()}
+async function begin(u){user=u;if(isReseller()){location.href='/gestao.html';return}document.body.classList.remove('loginMode');let status=await api('statusPDV');pdv=status.habilitado;await navigate()}
 function shell(body,extra=''){
  const visible=Object.keys(pages).filter(k=>isAdmin()||!['home','staff','hours','config'].includes(k))
- $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/funcionario.html">↗ <span>Gestão atual</span></a><a href="index.html">↗ <span>Abrir site</span></a>'
+ $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/gestao.html">↗ <span>Gestão completa</span></a><a href="/">↗ <span>Abrir site</span></a>'
  $('main').innerHTML='<header><div>'+btn('☰','menu')+'<span>CellTech / <b>'+esc(pages[page])+'</b></span></div><div><small>'+esc(user.nome)+' · '+esc(user.perfil)+'</small>'+btn('☾','theme')+btn('Sair','logout')+'</div></header><div class="content"><div class="line title"><h1>'+esc(pages[page])+'</h1><div class="tools">'+extra+'</div></div>'+(!pdv?'<p class="notice">Caixa em homologação. Operações de venda pelo painel atual permanecem disponíveis.</p>':'')+body+'<footer>CellTech Panamby · Dados da API original</footer></div>'
 }
 function errorView(err){shell(panel('Não foi possível carregar', '<p role="alert">'+esc(err.message)+'</p>'+btn('Tentar novamente','refresh')+' '+legacy()))}
@@ -67,7 +67,7 @@ async function render(){
    if(view==='os')nextData=(await api('listarOS')).ordens.map(r=>({kind:'os',raw:r}))
    if(view==='crm')nextData=(await api('listarLeadsSite')).leads.map(r=>({kind:'crm',raw:r}))
    if(gen!==generation)return;activeData=nextData;shell('<div class="tools filters"><input type="search" id="search" placeholder="Pesquisar registros"></div><div id="results"></div>',legacy());drawResults()
- }else shell(panel(pages[view],'<p>Este módulo continua operando na gestão atual, com as regras e permissões originais.</p>'+legacy()))
+ }else shell(panel(pages[view],'<p>Este módulo continua operando na gestão completa, com as regras e permissões originais.</p>'+legacy()))
  }catch(e){if(gen===generation)errorView(e)}
 }
 function drawResults(){

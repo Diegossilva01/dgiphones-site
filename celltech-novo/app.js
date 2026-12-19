@@ -1,5 +1,5 @@
 'use strict'
-const asset=name=>'assets/'+name+'.jpg'
+const asset=name=>'/celltech-novo/assets/'+name+'.jpg'
 const $=q=>document.querySelector(q)
 const icons={
  arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',out:'M5 19 19 5M6 5h13v13',
@@ -31,7 +31,7 @@ const wa='https://wa.me/5511960688383'
 const liveHost=['www.celltechpanamby.com.br','celltechpanamby.com.br'].includes(location.hostname)
 const nav=[['comprar','Comprar'],['vender','Vender'],['assistencia','Assistência técnica'],['loja','Nossa loja']]
 const contact=`<a class="btn contact" href="${wa}" target="_blank" rel="noopener">${icon('whatsapp',18)} Contato</a>`
-const adminLink='<a class="adminLink" href="painel.html">Acessar painel</a>'
+const adminLink='<a class="adminLink" href="/painel.html">Acessar painel</a>'
 const btn=(route,label,cls='btn')=>`<a class="${cls}" href="#${route}">${label} ${icon('arrow',18)}</a>`
 const links=nav.map(([path,label])=>`<a href="#${path}">${label}</a>`).join('')
  $('header').innerHTML=`<div class="wrap row">${logo}<nav id="nav">${links}</nav>${adminLink}${contact}<button class="hamb" aria-controls="nav" aria-expanded="false" aria-label="Menu">${icon('menu',25)}</button></div>`
@@ -205,7 +205,7 @@ function menu(open){
 }
 function render(top=true){
  const parts=location.hash.slice(1).split('/')
- route=parts[0]||'inicio';productId=parts[1]||""
+ route=parts[0]||document.body.dataset.route||'inicio';productId=parts[1]||""
  const p=products.find(x=>x.id===productId)
  if(modal.open)modal.close()
  menu(false)
