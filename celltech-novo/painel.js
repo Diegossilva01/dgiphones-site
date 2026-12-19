@@ -13,12 +13,15 @@ const btn=(text,act,cls='')=>'<button data-act="'+esc(act)+'" class="'+cls+'">'+
 const panel=(title,body,act='')=>'<section><div class="line"><h2>'+esc(title)+'</h2>'+act+'</div>'+body+'</section>'
 const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split('|').map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+esc(heads.split('|')[i])+'">'+x+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="20">Nenhum registro encontrado.</td></tr>')+'</tbody></table></div>'
 const cards=items=>'<div class="cards">'+items.map(([t,v,d])=>'<section><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong><small>'+esc(d||'')+'</small></section>').join('')+'</div>'
-const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações'}
+const pages={home:'Visão geral',pos:'Caixa',stock:'Celulares',purchase:'Nova compra',goods:'Produtos e acessórios',sales:'Vendas',history:'Histórico de compras',crm:'Cotações e contatos',os:'Ordens de serviço',commission:'Comissões',payroll:'Pagamentos',hours:'Chegadas',staff:'Equipe e acessos',reseller:'Revendedores',config:'Configurações'}
 let user=null,pdv=false,page='home',query='',busy=false,loadError='',pendingSale=null,activeData=[],currentDashboard=null
 const db={stock:[],goods:[],sales:[],config:[{name:'CellTech Panamby'}],staff:[]}
 const find=(k,id)=>db[k]?.find(x=>String(x.id)===String(id)),thumb=p=>'<span class="thumb">'+icon(2)+'</span>'
 const isAdmin=()=>norm(user?.perfil)==='administrador',isReseller=()=>norm(user?.perfil)==='revendedor'
-const legacy=()=>'<a class="primary" href="/gestao.html">Abrir gestão completa ↗</a>'
+const modules={purchase:'compra',stock:'site',sales:'historico',history:'historico',crm:'atendimentos',os:'os-notas',commission:'comissao',payroll:'pagamentos',hours:'chegadas',staff:'usuarios',reseller:'cadastro-revendedor',config:'usuarios'};
+const legacy=()=>modules[page]?'<a class="primary" href="#'+page+'/gerenciar">Gerenciar '+esc(pages[page].toLowerCase())+'</a>':'<a class="primary" href="/gestao.html">Gestão completa</a>';
+const moduleFrame=k=>'<iframe class="moduleFrame" title="'+esc(pages[k])+'" src="/gestao.html?integrado=1&modulo='+encodeURIComponent(modules[k])+'"></iframe>';
+let manage=false
 async function api(acao,params={}){
  const r=await fetch('/api/interna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,...params})})
  const v=await r.json();if(!r.ok||!v.sucesso)throw Error(v.mensagem||'Não foi possível concluir a operação.');return v
@@ -34,19 +37,20 @@ function loginScreen(message=''){
  $('main').innerHTML='<div class="loginCard"><div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><h1>Acessar painel</h1><p>Entre com o usuário que já utiliza no sistema.</p><form id="login"><label>Usuário<input name="usuario" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><p id="loginStatus" role="alert">'+esc(message)+'</p><button class="primary">Entrar</button></form><a href="/">Voltar ao site</a> · <a href="/gestao.html">Gestão completa</a></div>'
  $('#login').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{const v=await api('login',Object.fromEntries(new FormData(e.target)));e.target.reset();await begin(v.funcionario)}catch(e){$('#loginStatus').textContent=e.message;b.disabled=false}}
 }
-async function begin(u){user=u;if(isReseller()){location.href='/gestao.html';return}document.body.classList.remove('loginMode');let status=await api('statusPDV');pdv=status.habilitado;await navigate()}
+async function begin(u){user=u;if(isReseller()){location.href='/gestao.html?modulo=revendedor';return}document.body.classList.remove('loginMode');let status=await api('statusPDV');pdv=status.habilitado;await navigate()}
 function shell(body,extra=''){
  const visible=Object.keys(pages).filter(k=>isAdmin()||!['home','staff','hours','config'].includes(k))
  $('aside').innerHTML='<div class="brand"><i>C</i><span>CellTech<small>PANAMBY</small></span></div><nav>'+visible.map((k,i)=>'<a href="#'+k+'" class="'+(page===k?'active':'')+'">'+icon(i)+'<span>'+pages[k]+'</span></a>').join('')+'</nav><a href="/gestao.html">↗ <span>Gestão completa</span></a><a href="/">↗ <span>Abrir site</span></a>'
  $('main').innerHTML='<header><div>'+btn('☰','menu')+'<span>CellTech / <b>'+esc(pages[page])+'</b></span></div><div><small>'+esc(user.nome)+' · '+esc(user.perfil)+'</small>'+btn('☾','theme')+btn('Sair','logout')+'</div></header><div class="content"><div class="line title"><h1>'+esc(pages[page])+'</h1><div class="tools">'+extra+'</div></div>'+(!pdv?'<p class="notice">Caixa em homologação. Operações de venda pelo painel atual permanecem disponíveis.</p>':'')+body+'<footer>CellTech Panamby · Dados da API original</footer></div>'
 }
 function errorView(err){shell(panel('Não foi possível carregar', '<p role="alert">'+esc(err.message)+'</p>'+btn('Tentar novamente','refresh')+' '+legacy()))}
-async function navigate(){if(!user)return;const requested=location.hash.slice(1)|| (isAdmin()?'home':'pos');page=Object.hasOwn(pages,requested)?requested:'pos';if(!isAdmin()&&['home','staff','hours','config'].includes(page))page='pos';query='';await render()}
+async function navigate(){if(!user)return;const [requested,mode]=(location.hash.slice(1)|| (isAdmin()?'home':'pos')).split('/');manage=mode==='gerenciar';page=Object.hasOwn(pages,requested)?requested:'pos';if(!isAdmin()&&['home','staff','hours','config'].includes(page))page='pos';query='';await render()}
 let generation=0
 async function render(){
  const gen=++generation,view=page
  shell('<p role="status">Carregando dados do sistema…</p>')
  try{
+ if(modules[view]&&(manage||['purchase','commission','payroll','hours','staff','reseller','config'].includes(view))){shell(moduleFrame(view),['stock','sales','history','crm','os'].includes(view)?'<a class="primary" href="#'+view+'">Ver registros e recibos</a>':'');return}
  if(view==='home'){
    const v=await api('dashboard');if(gen!==generation)return;currentDashboard=v.resumo
    const r=v.resumo;const max=Math.max(1,...v.grafico.map(x=>x.faturamento))
@@ -76,9 +80,9 @@ function drawResults(){
  if(page==='stock'){$('#results').innerHTML=table('Modelo|Capacidade|IMEI|Status|Valor de venda',activeData.filter(include).map(x=>[esc(x.name),esc(x.gb),esc(x.imei),tag(x.state),x.pix?money(x.pix):'—']));return}
  if(page==='goods'){$('#results').innerHTML=pdv?table('Produto|SKU|Quantidade|Status|Preço|Ação',activeData.filter(include).map(x=>[esc(x.name),esc(x.sku),esc(x.qty),tag(x.state),money(x.pix),isAdmin()?btn('Editar','product:'+x.id):'—'])):'<p>Estoque de produtos em homologação.</p>';return}
  rows=activeData.map((x,i)=>({...x,i})).filter(include)
- if(page==='crm'){$('#results').innerHTML=table('Tipo|Cliente|Contato|Modelo|Situação|Ação',rows.map(({raw:r,i})=>[esc(r.tipo),esc(r.nome||'—'),esc(r.whatsapp),esc(r.modelo),tag(r.status),pdv?btn('Atender','lead:'+i):'Somente consulta']));return}
+ if(page==='crm'){$('#results').innerHTML=table('Tipo|Cliente|Contato|Modelo|Situação|Ação',rows.map(({raw:r,i})=>[esc(r.tipo),esc(r.nome||'—'),esc(r.whatsapp),esc(r.modelo),tag(r.status),btn('Atender','lead:'+i)]));return}
  if(page==='os'){$('#results').innerHTML=table('Nº OS|Cliente|Aparelho|Status|Valor|Documento',rows.map(({raw:r,i})=>[esc(r['ID OS']),esc(r['Nome do cliente']),esc(r['Aparelho / produto']),tag(r.Status),money(value(r.Valor)),btn('Ver OS','receipt:'+i)]));return}
- $('#results').innerHTML=table('Data|Cliente / vendedor|Item|Valor|Recibo',rows.map(({raw:r,kind,i})=>[esc(date(r['Data da venda']||r['Data da compra'])),esc(r['Nome do cliente']||r['Nome do vendedor']),esc(r.Modelo||r['Acessório vendido']),money(value(r['Valor da venda']??r['Valor da compra']??r['Valor total'])),btn('Recibo','receipt:'+i)]))
+ $('#results').innerHTML=table('Data|Cliente / vendedor|Item|Valor|Recibo',rows.map(({raw:r,kind,i})=>[esc(date(r['Data da venda']||r['Data da compra'])),esc(r['Nome do cliente']||r['Nome do vendedor']),esc(r.Modelo||r['Acessório vendido']),money(value(r['Valor da venda']??r['Valor da compra']??r['Valor total'])),btn('Recibo','receipt:'+i)+(kind==='pdv'?(raw['Status Venda']==='Estornada'?' '+tag('Estornada'):isAdmin()&&pdv?' '+btn('Estornar','cancelSale:'+i):''):'')]))
 }
 function productForm(id){
  let p=find('goods',id),r=p?.raw||{},f=[['name','Descrição','text'],['sku','SKU','?'],['qty','Quantidade','n'],['cost','Custo unitário','n'],['price','Preço unitário','n'],['status','Status',['Ativo','Inativo']],['password','Confirme sua senha','password']]
@@ -90,7 +94,7 @@ function leadForm(i){
  openDialog('Atendimento','<p>'+esc(r.modelo)+' · '+esc(r.whatsapp)+'</p><form id="leadForm">'+field(['status','Situação',opts],r)+field(['notes','Observação','?'],{notes:r.observacao})+'<p id="leadError" role="alert"></p><button class="primary">Salvar atendimento</button></form>')
  $('#leadForm').onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),b=e.target.querySelector('button');b.disabled=true;try{await api('atualizarLeadSite',{id:r.id,tipo:r.tipo,status:d.status,observacao:d.notes});modal.close();await render()}catch(e){$('#leadError').textContent=e.message;b.disabled=false}}
 }
-function pdvReceipt(r){return {id:r['ID Caixa'],date:r['Data da venda'],client:r['Nome do cliente'],phone:r.Telefone,cpf:r.CPF,seller:r['Funcionário responsável'],notes:r['Observações'],docType:'RECIBO DE VENDA · CAIXA',amount:r.totalCentavos/100,items:r.itens.map(l=>({name:l.descricao,qty:l.quantidade,price:l.precoCentavos,cut:l.descontoCentavos,desc:[l.imei,l.imei2,l.garantiaDias?'Garantia: '+l.garantiaDias+' dias':''].filter(Boolean).join(' · ')})),subtotal:sum(r.itens.map(l=>({v:l.quantidade*l.precoCentavos})),'v'),cuts:sum(r.itens,'descontoCentavos'),discount:r.descontoGeralCentavos,tenders:r.pagamentos.map(p=>({method:p.forma,amount:p.valorCentavos,plan:p.parcelas})),store:'CellTech Panamby'}}
+function pdvReceipt(r){return {id:r['ID Caixa'],date:r['Data da venda'],client:r['Nome do cliente'],phone:r.Telefone,cpf:r.CPF,seller:r['Funcionário responsável'],notes:[r['Observações'],r['Motivo estorno']&&'Estorno: '+r['Motivo estorno']].filter(Boolean).join(' · '),docType:r['Status Venda']==='Estornada'?'VENDA ESTORNADA · SEM VALIDADE DE RECEBIMENTO':'RECIBO DE VENDA · CAIXA',amount:r.totalCentavos/100,items:r.itens.map(l=>({name:l.descricao,qty:l.quantidade,price:l.precoCentavos,cut:l.descontoCentavos,desc:[l.imei,l.imei2,l.garantiaDias?'Garantia: '+l.garantiaDias+' dias':''].filter(Boolean).join(' · ')})),subtotal:sum(r.itens.map(l=>({v:l.quantidade*l.precoCentavos})),'v'),cuts:sum(r.itens,'descontoCentavos'),discount:r.descontoGeralCentavos,tenders:r.pagamentos.map(p=>({method:p.forma,amount:p.valorCentavos,plan:p.parcelas})),store:'CellTech Panamby'}}
 function legacyReceipt(kind,r){const os=kind==='os',purchase=kind==='purchase',accessory=kind==='accessory';return {id:r['ID OS']||r['ID Venda']||r['ID Compra']||r['ID Nota'],date:r['Data da OS']||r['Data da venda']||r['Data da compra'],client:r['Nome do cliente']||r['Nome do vendedor'],phone:r.Telefone,cpf:r.CPF,seller:r['Funcionário responsável'],notes:r['Observações'],name:os?[r['Aparelho / produto'],r['Descrição do serviço']].filter(Boolean).join(' · '):accessory?r['Acessório vendido']:[r.Modelo,r.Armazenamento,r.Cor,r.IMEI,r['IMEI 2']].filter(Boolean).join(' · '),qty:accessory?Number(r.Quantidade)||1:1,warranty:accessory?Number(r['Garantia (dias)'])||0:0,amount:value(r.Valor??r['Valor da venda']??r['Valor da compra']??r['Valor total']),pay:os?'Valor da OS; não confirma pagamento':r['Forma de pagamento'],docType:os?'ORDEM DE SERVIÇO':purchase?'RECIBO DE COMPRA':accessory?'RECIBO DE ACESSÓRIOS':'RECIBO DE VENDA',store:'CellTech Panamby'}}
 function receiptHTML(x){const type={eyebrow:'brand',title:'title',text:'muted',rule:'rule',bold:'bold',total:'total'};return '<article class="doc" id="doc">'+receiptLines(x).map(([k,v])=>'<div class="doc-'+type[k]+'">'+esc(v)+'</div>').join('')+'<footer>CellTech Panamby · Obrigado pela confiança.</footer></article>'}
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;drawResults()}})
@@ -102,9 +106,11 @@ document.addEventListener('click',async e=>{
  if(action==='logout'){if(busy)return;try{await api('logout');resetCart();user=null;loginScreen()}catch(e){notify(e.message)}return}
  if(action==='refresh'){render();return}
  if((action==='newProduct'||action==='product')&&pdv&&isAdmin()){productForm(id);return}
- if(action==='lead'&&pdv){leadForm(+id);return}
+ if(action==='lead'){leadForm(+id);return}
+ if(action==='cancelSale'&&isAdmin()&&pdv){const r=activeData[+id]?.raw;if(!r||r['Status Venda']==='Estornada')return;openDialog('Estornar venda '+r['ID Caixa'],'<p>Estorno contábil: devolve os itens ao estoque e anula a venda. Não envia dinheiro ao cliente; confirme que a devolução financeira foi resolvida. Comissões aprovadas devem ser revisadas antes.</p><form id="cancelSaleForm"><label>Motivo<textarea name="motivo" required maxlength="500"></textarea></label><label>Confirme sua senha<input name="senhaConfirmacao" type="password" autocomplete="current-password" required></label><p id="cancelError" role="alert"></p><button class="primary">Confirmar estorno</button></form>');$('#cancelSaleForm').onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector('button');b.disabled=true;try{await api('estornarVendaPDV',{idVenda:r['ID Caixa'],...Object.fromEntries(new FormData(e.target))});modal.close();await render();notify('Venda estornada e estoque atualizado.')}catch(e){$('#cancelError').textContent=e.message;b.disabled=false}};return}
  if(action==='receipt'){const {kind,raw}=activeData[+id];showTicket(kind==='pdv'?pdvReceipt(raw):legacyReceipt(kind,raw));return}
 })
 modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
 window.addEventListener('hashchange',()=>{if(user)navigate()})
 ;(async()=>{try{const v=await api('verificarToken');await begin(v.funcionario)}catch(e){loginScreen()}})()
+

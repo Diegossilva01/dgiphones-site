@@ -59,3 +59,8 @@ test('existing accessory receipt history returns only own records for employees'
   assert.equal((await action('listarRecibosAcessorios',{}, {id:'A',perfil:'Administrador'})).recibos.length,2);
  }finally{db.rows=old}
 });
+
+test('PDV production route enabled unless explicitly disabled, not on preview',async()=>{
+ const action=require('../api/interna')._internals.action,u={id:'A',perfil:'Administrador'},old=process.env.CELLTECH_PDV_ENABLED,env=process.env.VERCEL_ENV;
+ try{delete process.env.CELLTECH_PDV_ENABLED;process.env.VERCEL_ENV='preview';assert.equal((await action('statusPDV',{},u,'preview.vercel.app')).habilitado,false);assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,true);process.env.CELLTECH_PDV_ENABLED='0';assert.equal((await action('statusPDV',{},u,'www.celltechpanamby.com.br')).habilitado,false);}finally{if(old===undefined)delete process.env.CELLTECH_PDV_ENABLED;else process.env.CELLTECH_PDV_ENABLED=old;if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;}
+});

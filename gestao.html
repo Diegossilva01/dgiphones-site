@@ -10,8 +10,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="./funcionario.css?v=20261024-minhas-chegadas">
-</head>
-<body>
+<style>
+body.integrado{background:#f6f7f9}.integrado .sidebar,.integrado .topbar{display:none!important}.integrado .app main{margin:0!important;min-height:0!important;width:100%!important}.integrado .page{padding:0 3px 12px!important}.integrado .panel{border:1px solid #e8e9ed;border-radius:16px;box-shadow:0 3px 12px #192b4108}.integrado .panel h2{font-size:18px;letter-spacing:-.015em}.integrado input,.integrado select,.integrado textarea{border-radius:10px}.integrado .primary{border-radius:10px}.integrado .page.active{display:block}.integrado .modal{z-index:100}.integrado #loginScreen{background:#f6f7f9}
+</style></head>
+<body><script>if(new URLSearchParams(location.search).get('integrado')==='1')document.body.classList.add('integrado')</script>
 <section id="loginScreen" class="login-screen">
   <button id="loginThemeToggle" class="theme-toggle login-theme-toggle" type="button" aria-label="Alternar tema" title="Alternar tema"><i class="fa-solid fa-moon"></i></button>
   <form id="loginForm" class="login-card">
@@ -606,7 +608,7 @@
 
 <div id="toast" class="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script src="funcionario.js?v=20261024-minhas-chegadas"></script>
+<script src="funcionario.js?v=20261219-integrado"></script>
 <script src="chegadas-dias.js?v=20261024-minhas-chegadas"></script>
 <script src="chegadas.js?v=20261024-minhas-chegadas"></script>
 <script src="atendimentos.js?v=20260929-leads3"></script>

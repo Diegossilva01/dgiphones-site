@@ -190,6 +190,9 @@ function showApp(){
     if(isAdmin()){ativarPagina('dashboard');loadDashboard()}else ativarPagina('venda');
     loadEstoque();
     if(isAdmin())loadFuncionarios();
+    const wanted=new URLSearchParams(location.search).get('modulo');
+    const allowed=['dashboard','venda','compra','historico','atendimentos','os-notas','site','comissao','pagamentos','chegadas','usuarios','cadastro-revendedor'];
+    if(allowed.includes(wanted))requestAnimationFrame(()=>{const b=document.querySelector('.nav-btn[data-page="'+wanted+'"]');if(b&&b.style.display!=='none')b.click()});
   }
 }
 async function logout(){try{await api("logout")}catch(e){}localStorage.removeItem("ct_token");location.reload()}
@@ -690,7 +693,7 @@ window.excluirRegistro=async(tipo,id)=>{const motivo=prompt('Informe o motivo da
 $("#buscarHistorico").onclick=loadHistorico;$("#histTipo").onchange=loadHistorico;$("#histInicio").onchange=loadHistorico;$("#histFim").onchange=loadHistorico;$("#histBusca").addEventListener("keydown",e=>{if(e.key==="Enter")loadHistorico()});
 
 async function restaurarSessao(tentativa=1){
-  if(!state.token)return;
+  if(!state.token)state.token='cookie';
   try{
     const j=await api('verificarToken');
     state.user=j.funcionario;

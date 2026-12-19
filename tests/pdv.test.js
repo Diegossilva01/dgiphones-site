@@ -19,7 +19,7 @@ function fake(){
   const db={clean:r=>{const{_key,_linha,...data}=r;return structuredClone(data)},get:async(n,id)=>structuredClone(tab(n).get(id)),rows:async n=>[...tab(n).values()].map(x=>structuredClone(x)),
     add:async(n,k,d)=>{if(tab(n).has(k))return [];tab(n).set(k,structuredClone(d));return [{record_key:k}]},
     query:async (sql,args)=>{
-      calls++;assert.equal(sql,pdv.SQL);
+      calls++;if(sql===pdv.UPDATE_GROUP_SQL){const changes=JSON.parse(args[0]);if(changes.some(e=>JSON.stringify(tab(e.collection).get(e.record_key))!==JSON.stringify(e.previous)))return [];for(const e of changes)tab(e.collection).set(e.record_key,e.replacement);return changes.map(e=>({record_key:e.record_key}));}assert.equal(sql,pdv.SQL);
       const [expected,id,head,mirrors]=[JSON.parse(args[0]),args[1],JSON.parse(args[2]),JSON.parse(args[3])];
       if(expected.some(e=>JSON.stringify(tab(e.collection).get(e.record_key))!==JSON.stringify(e.previous)))return [];
       if(tab('VendasPDV').has(id))throw Error('duplicate key');
@@ -94,4 +94,21 @@ test('somente administrador cadastra produtos',async()=>{
 test('sem estoque vinculado, caixa avulso é válido',async()=>{
  const {db,tab}=fake(),d={idempotencia:crypto.randomUUID(),nome:'Cliente',itens:[{tipo:'avulso',descricao:'Película',quantidade:1,precoCentavos:5000,custoCentavos:1000}],pagamentos:[{forma:'Dinheiro',valorCentavos:5000}]};
  const r=await pdv.createSale(db,d,user);assert.equal(r.venda.Lucro,40);assert.equal(tab('Vendas').size,0);
+});
+
+test('estorno preserva recibo, repõe estoque e exclui faturamento, sem duplicar devolução',async()=>{
+ const {db,tab}=fake(),sale=await pdv.createSale(db,sample(),user),d={idVenda:sale.idVenda,motivo:'Devolução de teste'};
+ await assert.rejects(pdv.cancelSale(db,d,user),/administradores/);
+ await pdv.cancelSale(db,d,admin);
+ assert.equal(tab('Estoque').get('PHONE-1').Status,'Disponível');
+ assert.equal(tab('EstoqueProdutosPDV').get('PROD-1').Quantidade,4);
+ assert.equal(tab('VendasPDV').get(sale.idVenda)['Status Venda'],'Estornada');
+ assert.equal((await pdv.dashboardSales(db,await db.rows('Vendas'))).length,0);
+ await pdv.cancelSale(db,d,admin);assert.equal(tab('EstoqueProdutosPDV').get('PROD-1').Quantidade,4);
+});
+test('estorno bloqueia venda com comissão aprovada',async()=>{
+ const {db,tab}=fake(),sale=await pdv.createSale(db,sample(),user);
+ [...tab('Vendas').values()][0]['Status comissão']='Aprovada';
+ await assert.rejects(pdv.cancelSale(db,{idVenda:sale.idVenda,motivo:'Teste'},admin),/comissão/);
+ assert.equal(tab('Estoque').get('PHONE-1').Status,'Vendido');
 });
