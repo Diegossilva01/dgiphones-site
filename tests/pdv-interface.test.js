@@ -43,3 +43,19 @@ test('production UI does not use demo persistence or passwords on storage',()=>{
  assert.match(read('app.js'),/fetch\('\/api\/produtos'/);
  assert.match(read('app.js'),/if\(!liveHost\)/);
 });
+test('legacy accessory receipts retain original ID, quantity, price and warranty',()=>{
+ const {run,sandbox}=panelContext();
+ sandbox.receipt={'ID Nota':'RECIBO-OLD','Data da venda':'19/12/2026','Nome do cliente':'Cliente','Acessório vendido':'Capas','Quantidade':2,'Valor total':50,'Garantia (dias)':30,'Forma de pagamento':'PIX'};
+ assert.equal(run("legacyReceipt('accessory',receipt).id"),'RECIBO-OLD');
+ assert.equal(run("legacyReceipt('accessory',receipt).amount"),50);
+ assert.equal(run("legacyReceipt('accessory',receipt).qty"),2);
+ assert.match(run("receiptHTML(legacyReceipt('accessory',receipt))"),/Garantia: 30 dias/);
+});
+test('existing accessory receipt history returns only own records for employees',async()=>{
+ const db=require('../lib/db'),action=require('../api/interna')._internals.action,old=db.rows;
+ db.rows=async(c)=>{assert.equal(c,'RecibosAcessorios');return [{'ID Nota':'OLD1','ID Funcionário':'F1'},{'ID Nota':'OLD2','ID Funcionário':'F2'}]};
+ try{
+  assert.equal((await action('listarRecibosAcessorios',{}, {id:'F1',perfil:'Funcionário'})).recibos.length,1);
+  assert.equal((await action('listarRecibosAcessorios',{}, {id:'A',perfil:'Administrador'})).recibos.length,2);
+ }finally{db.rows=old}
+});

@@ -131,3 +131,13 @@ Antes de habilitar em produção:
   permissões e conflitos, com armazenamento simulado. O Chromium instalado
   neste ambiente não possui o binário necessário; não foi realizada revisão
   visual de ponta a ponta desta versão integrada.
+
+## Homologação Neon (19/12/2026)
+
+- Snapshot de produção criado e restaurado em branch isolada, sem finalizar restauração sobre a produção.
+- A cópia incluiu 1.051 registros, 169 fotos e 211 sessões, com as mesmas contagens das 12 coleções e fingerprint de conteúdo dos registros idêntico antes dos testes.
+- Esquema real: `ct_records` com chave composta `(collection, record_key)`, coluna JSONB e sequência `ct_row_seq` confirmados.
+- Inseridos dois itens sintéticos apenas na cópia. Executado o SQL transacional do código em duas tentativas concorrentes de venda mista. Uma única venda confirmada; duas baixas de estoque e um registro legado.
+- Conferência: total R$ 2.620,00, lucro R$ 775,00, aparelho vendido, duas unidades remanescentes de produto, comissão pendente e assinatura de idempotência correta. Nenhum registro de teste localizado na produção.
+- Recibos históricos de acessórios também passam a ser consultáveis (administrador ou autor do registro), sem migração. Histórico PDV permanece consultável mesmo quando novas vendas estão desativadas.
+- Ainda pendentes: configurar Vercel Preview com a branch de homologação, testar toda a API HTTP com login/recebimento e verificar visualmente desktop/mobile; estorno completo e migração visual de módulos legados. Não habilitar PDV em produção antes disso.

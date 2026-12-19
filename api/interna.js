@@ -109,7 +109,7 @@ async function action(a,d,u){
     case 'statusPDV':return {sucesso:true,habilitado:pdvEnabled()};
     case 'listarProdutosPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.listProducts(db);
     case 'salvarProdutoPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.saveProduct(db,d,u);
-    case 'listarVendasPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.listSales(db,d,u);
+    case 'listarVendasPDV':return pdv.listSales(db,d,u);
     case 'cadastrarVendaPDV':if(!pdvEnabled())bad('Caixa em validação.');return pdv.createSale(db,d,u);
     case 'listarLeadsSite':{
       const both=await Promise.all(Object.entries(leadCollections).map(async([tipo,[collection]])=>(await db.rows(collection)).map(r=>leadView(tipo,r))));
@@ -127,6 +127,7 @@ async function action(a,d,u){
     }
     case 'listarCompras':return {sucesso:true,compras:filtered(await list('Compras'),d,'Data da compra',['Nome do vendedor','CPF','Telefone','Modelo','IMEI','IMEI 2'])};
     case 'listarVendas':return {sucesso:true,vendas:filtered(await list('Vendas'),d,'Data da venda',['Nome do cliente','CPF','Telefone','Modelo','IMEI','IMEI 2','Funcionário responsável'])};
+    case 'listarRecibosAcessorios':return {sucesso:true,recibos:filtered((await list('RecibosAcessorios')).filter(x=>isAdmin(u)||String(x['ID Funcionário'])===String(u.id)),d,'Data da venda',['ID Nota','Nome do cliente','Acessório vendido','Funcionário responsável'])};
     case 'listarEstoque':return {sucesso:true,estoque:(await list('Estoque')).filter(x=>(!d.status||c.normal(x.Status)===c.normal(d.status))&&(!d.pesquisa||['Modelo','Armazenamento','Cor','IMEI','IMEI 2'].some(k=>c.normal(x[k]).includes(c.normal(d.pesquisa))))).reverse()};
     case 'listarProdutosSite':return {sucesso:true,produtos:(await list('Estoque')).filter(x=>c.normal(x.Status)!=='vendido').reverse()};
     case 'listarCatalogoRevendedor':{
