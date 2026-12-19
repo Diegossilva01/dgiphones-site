@@ -136,3 +136,12 @@ test('public storefront includes all published categories, but respects hidden s
  assert.equal(list[6].img,null);
  assert.match(run("detail(catalogEntry({id:'R',modelo:'Redmi',preco:1000},0))"),/Sem foto cadastrada/);
 });
+
+test('Celulares shows actual storefront publication status instead of redundant availability',()=>{
+ const {run,sandbox}=panelContext(),results={};
+ sandbox.document.querySelector=()=>results;
+ run("page='stock';db.stock=['Publicado','Oculto','Reservado',''].map((status,i)=>stockRecord({'ID Estoque':String(i),Modelo:'iPhone',Status:'Disponível','Status site':status}));activeData=db.stock;drawResults()");
+ assert.match(results.innerHTML,/<th>Status no site<\/th>/);
+ for(const label of ['Publicado','Oculto','Reservado'])assert.ok(results.innerHTML.includes('class="tag">'+label+'</span>'));
+ assert.doesNotMatch(results.innerHTML,/class="tag">Disponível/);
+});

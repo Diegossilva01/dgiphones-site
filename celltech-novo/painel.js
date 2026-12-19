@@ -103,7 +103,7 @@ async function render(){
 function drawResults(){
  const search=norm(query),include=x=>norm(JSON.stringify(x)).includes(search)
  let rows=[]
- if(page==='stock'){$('#results').innerHTML=table('Foto|Modelo|Capacidade|IMEI|Status|Valor de venda|Ação',activeData.filter(x=>norm(x.state).trim()==='disponivel'&&include(x)).map(x=>[thumb(x),esc(x.name),esc(x.gb),esc(x.imei),tag(x.state),x.pix?money(x.pix):'—',nbtn('Editar','stock',db.stock.indexOf(x))]));return}
+ if(page==='stock'){$('#results').innerHTML=table('Foto|Modelo|Capacidade|IMEI|Status no site|Valor de venda|Ação',activeData.filter(x=>norm(x.state).trim()==='disponivel'&&include(x)).map(x=>[thumb(x),esc(x.name),esc(x.gb),esc(x.imei),tag(['Publicado','Reservado'].includes(x.raw?.['Status site'])?x.raw['Status site']:'Oculto'),x.pix?money(x.pix):'—',nbtn('Editar','stock',db.stock.indexOf(x))]));return}
  if(page==='goods'){$('#results').innerHTML=pdv?table('Produto|SKU|Quantidade|Status|Preço|Ação',activeData.filter(include).map(x=>[esc(x.name),esc(x.sku),esc(x.qty),tag(x.state),money(x.pix),isAdmin()?btn('Editar','product:'+x.id):'—'])):'<p>Estoque de produtos em homologação.</p>';return}
  rows=activeData.map((x,i)=>({...x,i})).filter(include)
  if(page==='crm'){$('#results').innerHTML=table('Tipo|Cliente|Contato|Modelo|Situação|Ação',rows.map(({raw:r,i})=>[esc(r.tipo),esc(r.nome||'—'),esc(r.whatsapp),esc(r.modelo),tag(r.status),btn('Atender','lead:'+i)]));return}
