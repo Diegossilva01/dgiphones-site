@@ -33,9 +33,10 @@ const nav=[['comprar','Comprar'],['vender','Vender'],['assistencia','Assistênci
 const contact=`<a class="btn contact" href="${wa}" target="_blank" rel="noopener">${icon('whatsapp',18)} Contato</a>`
 const adminLink='<a class="adminLink" href="/painel.html">Acessar painel</a>'
 const btn=(route,label,cls='btn')=>`<a class="${cls}" href="#${route}">${label} ${icon('arrow',18)}</a>`
-const links=nav.map(([path,label])=>`<a href="#${path}">${label}</a>`).join('')
+const publicRoutes={comprar:"/vendas.html",assistencia:"/manutencao.html",vender:"/#vender",loja:"/#loja"}
+const links=nav.map(([path,label])=>`<a href="${liveHost?publicRoutes[path]:'#'+path}" data-route-link="${path}">${label}</a>`).join('')
  $('header').innerHTML=`<div class="wrap row">${logo}<nav id="nav">${links}</nav>${adminLink}${contact}<button class="hamb" aria-controls="nav" aria-expanded="false" aria-label="Menu">${icon('menu',25)}</button></div>`
-$('footer').innerHTML=`<div class="wrap"><div class="foot"> <div>${logo}<p>Vila Andrade, São Paulo · SP</p></div><div><b>Explore</b>${links}</div><div><b>Atendimento</b><a href="${wa}" target="_blank" rel="noopener">(11) 97703-0517</a><a href="#duvidas">Perguntas frequentes</a><a href="${maps}" target="_blank" rel="noopener">Como chegar ↗</a></div></div><div class="end"><span>© 2026 CellTech Panamby</span><span>Fotos reais quando disponíveis</span><button data-action="privacy">Privacidade</button></div></div>`
+$('footer').innerHTML=`<div class="wrap"><div class="foot"> <div>${logo}<p>Vila Andrade, São Paulo · SP</p></div><div><b>Explore</b>${links}</div><div><b>Atendimento</b><a href="${wa}" target="_blank" rel="noopener">Vender iPhone: (11) 96068-8383</a><a href="https://wa.me/5511977030517" target="_blank" rel="noopener">Compras e assistência: (11) 97703-0517</a><a href="#duvidas">Perguntas frequentes</a><a href="${maps}" target="_blank" rel="noopener">Como chegar ↗</a></div></div><div class="end"><span>© 2026 CellTech Panamby</span><span>Fotos reais quando disponíveis</span><button data-action="privacy">Privacidade</button></div></div>`
 let products=[], catalogError='', catalogLoading=true
 const safePhoto=x=>{if(typeof x!=='string'||!x.trim())return '';try{const u=new URL(x.trim(),location.origin);return !u.username&&!u.password&&(u.protocol==='https:'||u.origin===location.origin)?u.href:''}catch{return ''}}
 function photoArray(x){try{const a=Array.isArray(x)?x:JSON.parse(x||'[]');return Array.isArray(a)?a:[]}catch{return []}}
@@ -276,8 +277,8 @@ function render(top=true){
  photoIndex=p?.photos.length?Math.max(0,Math.min(p.photos.length-1,parseInt(parts[2],10)||0)):0;
  if(modal.open)modal.close()
  menu(false)
- document.title=(route==='produto'&&p?p.name:nav.find(a=>a[0]===route)?.[1]||'Início')+' | CellTech Panamby'
- document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(route==='produto'?'comprar':route)?'page':'false'))
+ document.title=route==='produto'&&p?p.name+' | CellTech Panamby':({"inicio":"CellTech Panamby | Compra, venda e assistência de iPhone em São Paulo","loja":"CellTech Panamby | Compra, venda e assistência de iPhone em São Paulo","duvidas":"CellTech Panamby | Compra, venda e assistência de iPhone em São Paulo","comprar":"Comprar iPhone seminovo em São Paulo | CellTech Panamby","assistencia":"Assistência técnica de iPhone em São Paulo | CellTech Panamby","vender":"Venda seu iPhone em São Paulo | CellTech Panamby"})[route]||"CellTech Panamby | Compra, venda e assistência de iPhone em São Paulo"
+ document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',(a.dataset.routeLink||a.hash.slice(1))===(route==='produto'?'comprar':route)?'page':'false'))
  main.innerHTML=route==='comprar'?shop():route==='produto'&&p?detail(p):forms[route]&&Object.hasOwn(forms,route)?flow(route==='assistencia'):home()
  if(route==='comprar')listings()
  if($('#modelQuery'))selectedModelList('')
@@ -302,6 +303,7 @@ document.addEventListener('click',async e=>{
  if(!el){if(e.target===modal)modal.close();return}
  if(el.hash==='#contato'){e.preventDefault();message('Gostaria de falar com a equipe.');return}
  if(el.closest('nav'))menu(false)
+ if(el.dataset.routeLink&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();const next=el.dataset.routeLink;if(location.hash==='#'+next)render();else location.hash=next;return}
  if(el.matches('.hamb')){menu(!$('nav').classList.contains('visible'));return}
  if(el.hash&&el.hash===location.hash){render();return}
  if(el.classList.contains('skip')){e.preventDefault();main.focus();return}
